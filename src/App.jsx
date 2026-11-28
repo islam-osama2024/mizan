@@ -5,7 +5,7 @@ import { AppCtx } from './context.js';
 import { load, save, reducer, loadPrefs, savePrefs, demoData } from './lib/store.js';
 import { makeFormatters } from './lib/format.js';
 import { monthOf, todayISO } from './lib/calc.js';
-import { Icon, Logo, Toasts, Confirm } from './components/ui.jsx';
+import { Icon, Logo, Toasts, Confirm, Wordmark } from './components/ui.jsx';
 import { Home, EmployeeDetail, Team } from './components/Views.jsx';
 import { AdvanceSheet, EmployeeSheet } from './components/Sheets.jsx';
 import Settings from './components/Settings.jsx';
@@ -168,7 +168,7 @@ export default function App() {
       <header className="appbar">
         <div className="brand">
           <span className="brand-logo" aria-hidden="true">{logo}</span>
-          <span className="brand-text"><b className="brand-name">{config.appName[lang]}</b><small>{config.businessName[lang]} · {config.tagline[lang]}</small></span>
+          <span className="brand-text"><Wordmark config={config} /><small>{config.businessName[lang]} · {config.tagline[lang]}</small></span>
         </div>
         <div className="appbar-actions">
           {cloudState.user && <span className={`sync-dot ${cloudState.sync}`} title={t.syncStatus[cloudState.sync]} role="img" aria-label={t.syncStatus[cloudState.sync]} />}

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { cloudEnabled, signOut } from '../lib/cloud.js';
-import { Icon, Logo } from './ui.jsx';
+import { Icon, Logo, Wordmark } from './ui.jsx';
 import { useApp } from '../context.js';
 import { sanitize, emptyData } from '../lib/store.js';
 import { monthSummary, todayISO } from '../lib/calc.js';
@@ -104,7 +104,7 @@ export default function Settings() {
 
       <footer className="about">
         <div className="about-logo" aria-hidden="true"><Logo logo={config.logo} /></div>
-        <b className="brand-name big">{config.appName[lang]}</b>
+        <Wordmark config={config} size="lg" />
         <span>{config.tagline[lang]}</span>
         <span>{config.businessName[lang]}</span>
         <p><Icon name="shield" size={16} /> {t.aboutText}</p>

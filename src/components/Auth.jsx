@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Field, Icon, Logo } from './ui.jsx';
+import { Field, Icon, Logo, Wordmark } from './ui.jsx';
 import { useApp } from '../context.js';
 import * as cloud from '../lib/cloud.js';
 
@@ -30,7 +30,7 @@ export default function AuthScreen() {
     <div className="auth">
       <div className="auth-card">
         <div className="empty-art" aria-hidden="true"><Logo logo={config.logo} /></div>
-        <h1 className="brand-name big">{config.appName[lang]}</h1>
+        <h1 className="auth-wm"><Wordmark config={config} size="xl" /></h1>
         <p className="muted"><b>{t.authTitle}</b></p>
         <p className="muted">{t.authHint}</p>
         <form onSubmit={submit('in')} noValidate>

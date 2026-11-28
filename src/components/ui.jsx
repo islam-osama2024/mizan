@@ -138,3 +138,18 @@ export function Confirm({ text, confirmLabel, cancelLabel, danger, onYes, onNo }
     </Sheet>
   );
 }
+
+/** Bilingual wordmark: Arabic in Ruqaa, Latin beside it, with a small balance mark. */
+export function Wordmark({ config, size = 'md' }) {
+  return (
+    <span className={`wordmark ${size}`} dir="ltr" aria-label={`${config.appName.ar} ${config.appName.en}`}>
+      <svg className="wm-mark" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M16 5v21M10 26h12" />
+        <g className="wm-beam"><path d="M5 10l11-3 11 3" /><path d="M5 10l-3 8a3.5 3.5 0 006 0zM27 10l-3 8a3.5 3.5 0 006 0z" /></g>
+      </svg>
+      <span className="wm-en" aria-hidden="true">{config.appName.en}</span>
+      <i className="wm-sep" aria-hidden="true" />
+      <span className="wm-ar" lang="ar" dir="rtl" aria-hidden="true">{config.appName.ar}</span>
+    </span>
+  );
+}
