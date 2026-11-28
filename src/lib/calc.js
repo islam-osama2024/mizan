@@ -1,0 +1,109 @@
+// Pure money logic. No React, no DOM. Fully unit-tested.
+
+/** Round to 2 decimals without float drift (e.g. 0.1 + 0.2). */
+export const money = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
+export const monthOf = (isoDate) => String(isoDate).slice(0, 7);
+
+export const addMonths = (month, delta) => {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+export const todayISO = (now = new Date()) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+};
+
+/** Parse user text like "1,500.5" or Arabic digits "٢٠٠" into a number, or NaN. */
+export const parseAmount = (text) => {
+  if (typeof text === 'number') return text;
+  const latin = String(text ?? '')
+    .replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660)
+    .replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6f0)
+    .replace(/\u066B/g, '.')
+    .replace(/[,\u066C\s]/g, '');
+  if (latin === '' || !/^\d*\.?\d+$/.test(latin)) return NaN;
+  return money(parseFloat(latin));
+};
+
+/** Digits only, Arabic digits converted. Returns '' when not given. */
+export const normalizeDigits = (text) =>
+  String(text ?? '')
+    .replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660)
+    .replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6f0)
+    .replace(/\D/g, '');
+
+/** Egyptian national ID: 14 digits. Empty is allowed (optional field). */
+export const validNationalId = (v) => v === '' || /^\d{14}$/.test(v);
+
+export const payoutFor = (payouts, empId, month) =>
+  payouts.find((p) => p.empId === empId && p.month === month) || null;
+
+/**
+ * Summary of one employee for one month.
+ * - Open month: computed live from salary and advances.
+ * - Paid month: frozen from the payout snapshot, so later salary
+ *   changes never rewrite history.
+ */
+export function employeeMonth(emp, advances, payouts, month) {
+  const list = advances
+    .filter((a) => a.empId === emp.id && monthOf(a.date) === month)
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+  const payout = payoutFor(payouts, emp.id, month);
+  const advancesTotal = money(list.reduce((s, a) => s + a.amount, 0));
+  const salary = payout ? payout.salary : emp.salary;
+  const remaining = payout ? payout.amount : money(Math.max(0, salary - advancesTotal));
+  const overdrawn = money(Math.max(0, advancesTotal - salary));
+  return {
+    emp,
+    salary,
+    advances: list,
+    advancesTotal,
+    remaining,
+    overdrawn,
+    paid: !!payout,
+    paidAt: payout ? payout.paidAt : null,
+    usedPct: salary > 0 ? Math.min(100, Math.round((advancesTotal / salary) * 100)) : 0,
+  };
+}
+
+/** Which employees appear in a month: active ones, plus anyone with activity. */
+export function employeesForMonth(employees, advances, payouts, month) {
+  return employees.filter(
+    (e) =>
+      e.active ||
+      payouts.some((p) => p.empId === e.id && p.month === month) ||
+      advances.some((a) => a.empId === e.id && monthOf(a.date) === month),
+  );
+}
+
+/**
+ * Month totals.
+ * drawerOut = advances already handed out + remaining salaries already paid.
+ * stillDue  = remaining salaries not paid yet.
+ */
+export function monthSummary(employees, advances, payouts, month) {
+  const rows = employeesForMonth(employees, advances, payouts, month).map((e) =>
+    employeeMonth(e, advances, payouts, month),
+  );
+  const totalSalaries = money(rows.reduce((s, r) => s + r.salary, 0));
+  const totalAdvances = money(rows.reduce((s, r) => s + r.advancesTotal, 0));
+  const paidRemaining = money(rows.filter((r) => r.paid).reduce((s, r) => s + r.remaining, 0));
+  const stillDue = money(rows.filter((r) => !r.paid).reduce((s, r) => s + r.remaining, 0));
+  return {
+    rows,
+    totalSalaries,
+    totalAdvances,
+    totalRemaining: money(paidRemaining + stillDue),
+    paidRemaining,
+    stillDue,
+    drawerOut: money(totalAdvances + paidRemaining),
+    paidCount: rows.filter((r) => r.paid).length,
+    allPaid: rows.length > 0 && rows.every((r) => r.paid),
+  };
+}
+
+export const uid = () =>
+  (globalThis.crypto?.randomUUID?.() ?? `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);

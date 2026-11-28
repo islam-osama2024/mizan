@@ -1,0 +1,72 @@
+import { describe, it, expect } from 'vitest';
+import { reducer, sanitize, emptyData, load, save, demoData } from '../src/lib/store.js';
+import { monthCsv } from '../src/lib/csv.js';
+import { monthSummary } from '../src/lib/calc.js';
+
+const base = () => ({ ...emptyData(), employees: [{ id: 'a', name: 'Ali', role: '', phone: '', address: '', nationalId: '', salary: 2000, active: true, createdAt: 1 }] });
+const memory = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = v; } }; };
+
+describe('reducer', () => {
+  it('adds and removes an advance', () => {
+    let s = reducer(base(), { type: 'advance/add', advance: { id: 'x', empId: 'a', date: '2026-11-03', amount: 200 } });
+    expect(s.advances).toHaveLength(1);
+    s = reducer(s, { type: 'advance/remove', id: 'x' });
+    expect(s.advances).toHaveLength(0);
+  });
+  it('rejects advances and deletions in a paid month', () => {
+    let s = reducer(base(), { type: 'advance/add', advance: { id: 'x', empId: 'a', date: '2026-11-03', amount: 200 } });
+    s = reducer(s, { type: 'payout/add', empId: 'a', month: '2026-11', salary: 2000, amount: 1800, paidAt: '2026-11-30' });
+    const s2 = reducer(s, { type: 'advance/add', advance: { id: 'y', empId: 'a', date: '2026-11-20', amount: 50 } });
+    expect(s2).toBe(s);
+    expect(reducer(s, { type: 'advance/remove', id: 'x' })).toBe(s);
+    const s3 = reducer(s, { type: 'payout/undo', empId: 'a', month: '2026-11' });
+    expect(s3.payouts).toHaveLength(0);
+  });
+  it('cannot pay the same month twice', () => {
+    let s = reducer(base(), { type: 'payout/add', empId: 'a', month: '2026-11', salary: 2000, amount: 2000, paidAt: '2026-11-30' });
+    s = reducer(s, { type: 'payout/add', empId: 'a', month: '2026-11', salary: 2000, amount: 2000, paidAt: '2026-11-30' });
+    expect(s.payouts).toHaveLength(1);
+  });
+  it('deleting an employee removes their records', () => {
+    let s = reducer(base(), { type: 'advance/add', advance: { id: 'x', empId: 'a', date: '2026-11-03', amount: 200 } });
+    s = reducer(s, { type: 'employee/remove', id: 'a' });
+    expect(s.employees).toHaveLength(0);
+    expect(s.advances).toHaveLength(0);
+  });
+});
+
+describe('storage and import validation', () => {
+  it('round-trips through storage', () => {
+    const st = memory();
+    const d = demoData('2026-11');
+    save(d, st);
+    expect(load(st).employees).toHaveLength(4);
+  });
+  it('rejects malformed backups', () => {
+    expect(() => sanitize(null)).toThrow();
+    expect(() => sanitize({ employees: [], advances: [] })).toThrow();
+    expect(() => sanitize({ ...base(), advances: [{ id: 'x', empId: 'ghost', date: '2026-11-03', amount: 1 }] })).toThrow();
+    expect(() => sanitize({ ...base(), advances: [{ id: 'x', empId: 'a', date: 'yesterday', amount: 1 }] })).toThrow();
+    expect(() => sanitize({ ...base(), advances: [{ id: 'x', empId: 'a', date: '2026-11-03', amount: -5 }] })).toThrow();
+  });
+  it('falls back to empty data on corrupt storage', () => {
+    const st = memory();
+    st.setItem('mizan-hero-chicken-v1', '{oops');
+    expect(load(st).employees).toEqual([]);
+  });
+  it('strips non-digits from national id', () => {
+    const d = sanitize({ ...base(), employees: [{ ...base().employees[0], nationalId: '2990-1010 123456' }] });
+    expect(d.employees[0].nationalId).toBe('29901010123456');
+  });
+});
+
+describe('csv export', () => {
+  it('neutralises formula injection and never includes the national id', () => {
+    const d = base();
+    d.employees[0].name = '=HYPERLINK("x")';
+    d.employees[0].nationalId = '29901010123456';
+    const csv = monthCsv(monthSummary(d.employees, [], [], '2026-11'), 'en');
+    expect(csv).toContain("\"'=HYPERLINK");
+    expect(csv).not.toContain('29901010123456');
+  });
+});

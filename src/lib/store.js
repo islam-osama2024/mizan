@@ -1,0 +1,155 @@
+// Persistence + reducer. Data stays on the device (localStorage) and can be
+// exported/imported as a JSON backup. Swap `load`/`save` for an API later.
+import config from '../../brand.config.js';
+import { money, uid, monthOf, payoutFor, todayISO } from './calc.js';
+
+export const SCHEMA_VERSION = 1;
+export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [] });
+
+/** Validate + normalise untrusted data (from storage or an imported file). */
+export function sanitize(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('invalid');
+  const num = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) throw new Error('invalid');
+    return money(n);
+  };
+  const str = (v, max = 200) => String(v ?? '').slice(0, max);
+  const isoDate = (v) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw new Error('invalid');
+    return String(v);
+  };
+  const month = (v) => {
+    if (!/^\d{4}-\d{2}$/.test(String(v))) throw new Error('invalid');
+    return String(v);
+  };
+  if (!Array.isArray(raw.employees) || !Array.isArray(raw.advances) || !Array.isArray(raw.payouts)) throw new Error('invalid');
+  const employees = raw.employees.map((e) => ({
+    id: str(e.id, 80) || uid(),
+    name: str(e.name, 80).trim(),
+    role: str(e.role, 80),
+    phone: str(e.phone, 30),
+    address: str(e.address, 200),
+    nationalId: String(e.nationalId ?? '').replace(/\D/g, '').slice(0, 14),
+    createdAt: Number(e.createdAt) || 0,
+    salary: num(e.salary),
+    active: e.active !== false,
+  }));
+  if (employees.some((e) => !e.name)) throw new Error('invalid');
+  const ids = new Set(employees.map((e) => e.id));
+  const advances = raw.advances.map((a) => {
+    if (!ids.has(a.empId)) throw new Error('invalid');
+    return {
+      id: str(a.id, 80) || uid(),
+      empId: a.empId,
+      date: isoDate(a.date),
+      amount: num(a.amount),
+      note: str(a.note, 200),
+      createdAt: Number(a.createdAt) || 0,
+    };
+  });
+  const payouts = raw.payouts.map((p) => {
+    if (!ids.has(p.empId)) throw new Error('invalid');
+    return {
+      id: str(p.id, 80) || uid(),
+      empId: p.empId,
+      month: month(p.month),
+      salary: num(p.salary),
+      amount: num(p.amount),
+      paidAt: isoDate(p.paidAt),
+    };
+  });
+  return { version: SCHEMA_VERSION, employees, advances, payouts };
+}
+
+export function load(storage = globalThis.localStorage) {
+  try {
+    const raw = storage.getItem(config.storageKey);
+    return raw ? sanitize(JSON.parse(raw)) : emptyData();
+  } catch {
+    return emptyData();
+  }
+}
+
+export function save(data, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(config.storageKey, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const loadPrefs = (storage = globalThis.localStorage) => {
+  try {
+    return { lang: config.defaultLang, theme: 'auto', ...JSON.parse(storage.getItem(config.storageKey + ':prefs') || '{}') };
+  } catch {
+    return { lang: config.defaultLang, theme: 'auto' };
+  }
+};
+export const savePrefs = (p, storage = globalThis.localStorage) => {
+  try {
+    storage.setItem(config.storageKey + ':prefs', JSON.stringify(p));
+  } catch {
+    /* ignore */
+  }
+};
+
+/** Reducer. Returns the same state object when an action is rejected. */
+export function reducer(state, action) {
+  switch (action.type) {
+    case 'replace':
+      return action.data;
+    case 'employee/save': {
+      const e = action.employee;
+      const exists = state.employees.some((x) => x.id === e.id);
+      return {
+        ...state,
+        employees: exists ? state.employees.map((x) => (x.id === e.id ? { ...x, ...e } : x)) : [...state.employees, { active: true, createdAt: Date.now(), ...e }],
+      };
+    }
+    case 'employee/remove': {
+      const id = action.id;
+      return {
+        ...state,
+        employees: state.employees.filter((e) => e.id !== id),
+        advances: state.advances.filter((a) => a.empId !== id),
+        payouts: state.payouts.filter((p) => p.empId !== id),
+      };
+    }
+    case 'advance/add': {
+      const a = action.advance;
+      // A month that is already paid for this employee is closed.
+      if (payoutFor(state.payouts, a.empId, monthOf(a.date))) return state;
+      return { ...state, advances: [...state.advances, { createdAt: Date.now(), note: '', ...a }] };
+    }
+    case 'advance/remove': {
+      const adv = state.advances.find((a) => a.id === action.id);
+      if (!adv || payoutFor(state.payouts, adv.empId, monthOf(adv.date))) return state;
+      return { ...state, advances: state.advances.filter((a) => a.id !== action.id) };
+    }
+    case 'payout/add': {
+      const { empId, month, salary, amount, paidAt } = action;
+      if (payoutFor(state.payouts, empId, month)) return state;
+      return { ...state, payouts: [...state.payouts, { id: uid(), empId, month, salary, amount, paidAt: paidAt || todayISO() }] };
+    }
+    case 'payout/undo':
+      return { ...state, payouts: state.payouts.filter((p) => !(p.empId === action.empId && p.month === action.month)) };
+    default:
+      return state;
+  }
+}
+
+/** Demo data so the app can be shown to a prospect in 5 seconds. */
+export function demoData(month) {
+  let n = 0;
+  const mk = (name, role, salary) => ({ id: uid(), name, role, phone: '', address: '', nationalId: '', salary, active: true, createdAt: ++n });
+  const employees = [mk('محمود السيد', 'جزار', 3500), mk('أحمد علي', 'كاشير', 3000), mk('يوسف حسن', 'توصيل', 2000), mk('كريم عادل', 'عامل', 2500)];
+  const adv = (i, day, amount, note) => ({ id: uid(), empId: employees[i].id, date: `${month}-${String(day).padStart(2, '0')}`, amount, note, createdAt: day });
+  return {
+    version: SCHEMA_VERSION,
+    employees,
+    advances: [adv(0, 3, 300, 'سلفة أسبوعية'), adv(0, 10, 300, 'سلفة أسبوعية'), adv(0, 17, 400, ''), adv(1, 5, 500, 'ظروف عائلية'), adv(1, 12, 250, ''), adv(2, 8, 200, ''), adv(2, 15, 300, 'سلفة'), adv(3, 4, 600, 'إيجار')],
+    payouts: [],
+  };
+}
