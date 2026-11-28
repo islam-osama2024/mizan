@@ -363,3 +363,14 @@ img { max-width: 100%; }
 .intro-tag { margin: 0; color: #fff; opacity: 0; letter-spacing: .04em; animation: wm-in .7s ease 1.5s both; font-weight: 600; }
 @keyframes intro-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } .wm-coin, .wm-ar, .wm-en, .wordmark::after { animation: none !important; } }
+
+.adjust { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 16px 4px; margin: 12px 0; }
+.adjust .two { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.adjust .label small { opacity: .7; font-weight: 500; }
+.calc-row.plus b { color: var(--good, #1b7a4b); }
+
+.wm-mark { width: 1.25em; height: 1.25em; }
+.wordmark { font-size: 1.75rem; }
+.wordmark.lg { font-size: 2.1rem; }
+.wordmark.xl { font-size: 2.5rem; }
+.wordmark.xxl { font-size: 3.1rem; }

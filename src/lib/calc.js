@@ -47,15 +47,21 @@ export const payoutFor = (payouts, empId, month) =>
  * - Paid month: frozen from the payout snapshot, so later salary
  *   changes never rewrite history.
  */
-export function employeeMonth(emp, advances, payouts, month, today = todayISO()) {
+export function employeeMonth(emp, advances, payouts, month, today = todayISO(), extras = []) {
   const list = advances
     .filter((a) => a.empId === emp.id && monthOf(a.date) === month)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
   const payout = payoutFor(payouts, emp.id, month);
   const advancesTotal = money(list.reduce((s, a) => s + a.amount, 0));
   const daily = emp.payType === 'daily';
+  const ex = extras.find((x) => x.empId === emp.id && x.month === month);
   const days = daily ? monthDaysWorked(emp, month, today) : null;
-  const salary = payout ? payout.salary : daily ? money((Number(emp.dailyWage) || 0) * days) : emp.salary;
+  const absent = daily ? Math.min(payout?.absent ?? ex?.absentDays ?? 0, days) : 0;
+  const leave = Math.min(payout?.leave ?? ex?.leaveDays ?? 0, Math.max(0, (days ?? 0) - absent));
+  const paidDays = daily ? Math.max(0, days - absent) : null;
+  const bonus = money(payout?.bonus ?? ex?.bonus ?? 0);
+  const base = daily ? money((Number(emp.dailyWage) || 0) * paidDays) : emp.salary;
+  const salary = payout ? payout.salary : money(base + bonus);
   const remaining = payout ? payout.amount : money(Math.max(0, salary - advancesTotal));
   const overdrawn = money(Math.max(0, advancesTotal - salary));
   return {
@@ -63,6 +69,11 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO())
     salary,
     daily,
     days,
+    absent,
+    leave,
+    paidDays,
+    base,
+    bonus,
     dailyWage: daily ? Number(emp.dailyWage) || 0 : null,
     advances: list,
     advancesTotal,
@@ -89,9 +100,9 @@ export function employeesForMonth(employees, advances, payouts, month) {
  * drawerOut = advances already handed out + remaining salaries already paid.
  * stillDue  = remaining salaries not paid yet.
  */
-export function monthSummary(employees, advances, payouts, month, today = todayISO()) {
+export function monthSummary(employees, advances, payouts, month, today = todayISO(), extras = []) {
   const rows = employeesForMonth(employees, advances, payouts, month).map((e) =>
-    employeeMonth(e, advances, payouts, month, today),
+    employeeMonth(e, advances, payouts, month, today, extras),
   );
   const totalSalaries = money(rows.reduce((s, r) => s + r.salary, 0));
   const totalAdvances = money(rows.reduce((s, r) => s + r.advancesTotal, 0));

@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { setupLock, verifyLock, removeLock } from '../lib/lock.js';
 import { cloudEnabled, signOut } from '../lib/cloud.js';
-import { Icon, Logo, Wordmark } from './ui.jsx';
+import { Field, Icon, Logo, Wordmark } from './ui.jsx';
 import { useApp } from '../context.js';
 import { sanitize, emptyData } from '../lib/store.js';
 import { monthSummary, todayISO } from '../lib/calc.js';
@@ -58,6 +59,7 @@ export default function Settings() {
         </button>
       )}
 
+      <LockPanel />
       <section className="panel">
         <h2><Icon name="cloud" size={18} /> {t.syncTitle}</h2>
         {!cloudEnabled && <p className="muted">{t.syncOff}</p>}
@@ -108,8 +110,50 @@ export default function Settings() {
         <span>{config.tagline[lang]}</span>
         <span>{config.businessName[lang]}</span>
         <p><Icon name="shield" size={16} /> {t.aboutText}</p>
+        <small className="build" dir="ltr">build {typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}</small>
         {config.credit.show && <p className="credit">{config.credit.text}</p>}
       </footer>
     </>
+  );
+}
+
+function LockPanel() {
+  const { t, toast, lockEnabled, refreshLock, lockNow } = useApp();
+  const [user, setUser] = useState('');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const on = lockEnabled();
+  const enable = async (e) => {
+    e.preventDefault();
+    if (!user.trim()) return setErr(t.errUser);
+    if (pw.length < 6) return setErr(t.errPassword);
+    await setupLock(user, pw); setUser(''); setPw(''); setErr(''); refreshLock(); toast(t.lockSaved);
+  };
+  const disable = async () => {
+    const p = window.prompt(t.password);
+    if (p === null) return;
+    const u = window.prompt(t.username);
+    if (u !== null && (await verifyLock(u, p))) { removeLock(); refreshLock(); } else toast(t.lockWrong);
+  };
+  return (
+    <section className="panel">
+      <h2>{t.lockSection}</h2>
+      <p className="muted">{t.lockHelp}</p>
+      {on ? (
+        <div className="stack">
+          <p><Icon name="lock" size={16} /> {t.lockOn}</p>
+          <button className="btn ghost" onClick={lockNow}>{t.lockNow}</button>
+          <button className="btn ghost" onClick={disable}>{t.lockOff}</button>
+        </div>
+      ) : (
+        <form onSubmit={enable} noValidate>
+          <Field label={t.username} id="s-user"><input id="s-user" dir="ltr" autoCapitalize="none" autoComplete="off" value={user} onChange={(e) => setUser(e.target.value)} /></Field>
+          <Field label={t.password} id="s-pw"><input id="s-pw" type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button type="submit" className="btn primary">{t.lockSet}</button>
+        </form>
+      )}
+      <p className="muted">{t.lockNote}</p>
+    </section>
   );
 }

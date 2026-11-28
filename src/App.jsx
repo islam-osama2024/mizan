@@ -10,6 +10,8 @@ import { Home, EmployeeDetail, Team } from './components/Views.jsx';
 import { AdvanceSheet, EmployeeSheet } from './components/Sheets.jsx';
 import Settings from './components/Settings.jsx';
 import AuthScreen from './components/Auth.jsx';
+import LockScreen from './components/Lock.jsx';
+import { lockEnabled, isUnlocked, relock } from './lib/lock.js';
 import * as cloud from './lib/cloud.js';
 import { emptyMirror, mirrorFromData, diff, applyChanges, dataFromMirror, mergeFirstConnect } from './lib/sync.js';
 
@@ -148,7 +150,10 @@ export default function App() {
   const confirm = useCallback((text, o = {}) => new Promise((res) => setDialog({ text, ...o, res })), []);
   const closeDialog = (v) => { dialog.res(v); setDialog(null); };
 
+  const [unlocked, setUnlocked] = useState(isUnlocked());
+  const [, bump] = useState(0);
   const ctx = {
+    lockEnabled, refreshLock: () => { bump((n) => n + 1); setUnlocked(isUnlocked()); }, lockNow: () => { relock(); setUnlocked(false); },
     cloudState, setLocalOnly, t, lang, fmt, data, dispatch, month, setMonth, go, toast, confirm, prefs, setLang, setTheme, config,
     installPrompt,
     doInstall: async () => { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); },
@@ -157,9 +162,10 @@ export default function App() {
     loadDemo: () => dispatch({ type: 'replace', data: demoData(month) }),
   };
 
+  const locked = lockEnabled() && !unlocked;
   const needAuth = cloud.cloudEnabled && !prefs.localOnly && !cloudState.user;
   const tab = route.name === 'emp' ? 'home' : route.name;
-  const canAdd = !needAuth && data.employees.length > 0 && (route.name === 'home');
+  const canAdd = !locked && !needAuth && data.employees.length > 0 && (route.name === 'home');
   const logo = <Logo logo={config.logo} />;
 
   return (
@@ -183,11 +189,12 @@ export default function App() {
 
       <main id="main" tabIndex={-1} ref={mainRef}>
         <div className="page" key={needAuth ? 'auth' : route.name + (route.id || '')}>
-        {needAuth && (cloudState.phase === 'loading' ? <div className="splash" role="status" aria-busy="true"><i /></div> : <AuthScreen />)}
-        {!needAuth && route.name === 'home' && <Home />}
-        {!needAuth && route.name === 'emp' && <EmployeeDetail id={route.id} />}
-        {!needAuth && route.name === 'team' && <Team />}
-        {!needAuth && route.name === 'settings' && <Settings />}
+        {locked && <LockScreen onUnlock={() => setUnlocked(true)} />}
+        {!locked && needAuth && (cloudState.phase === 'loading' ? <div className="splash" role="status" aria-busy="true"><i /></div> : <AuthScreen />)}
+        {!locked && !needAuth && route.name === 'home' && <Home />}
+        {!locked && !needAuth && route.name === 'emp' && <EmployeeDetail id={route.id} />}
+        {!locked && !needAuth && route.name === 'team' && <Team />}
+        {!locked && !needAuth && route.name === 'settings' && <Settings />}
         </div>
       </main>
 

@@ -13,6 +13,7 @@ const data = {
     emp('e4', 'كريم عادل', 'عامل', 2500),
   ],
   advances: [adv(1, 'e1', '03', 300, 'سلفة أسبوعية'), adv(2, 'e1', '10', 300, 'سلفة أسبوعية'), adv(3, 'e1', '17', 400), adv(4, 'e2', '05', 500, 'ظروف عائلية'), adv(5, 'e2', '12', 250), adv(6, 'e3', '08', 200), adv(7, 'e3', '15', 300, 'سلفة'), adv(8, 'e4', '04', 600, 'إيجار')],
+  extras: [{ id: 'e3_2026-11', empId: 'e3', month: '2026-11', absentDays: 2, leaveDays: 1, bonus: 200 }],
   payouts: [{ id: 'p1', empId: 'e4', month: m, salary: 2500, amount: 1900, paidAt: '2026-11-28' }],
 };
 const key = 'mizan-hero-chicken-v1';

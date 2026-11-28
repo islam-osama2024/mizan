@@ -143,10 +143,10 @@ export function Confirm({ text, confirmLabel, cancelLabel, danger, onYes, onNo }
 export function Wordmark({ config, size = 'md' }) {
   return (
     <span className={`wordmark ${size}`} dir="ltr" aria-label={`${config.appName.ar} ${config.appName.en}`}>
-      <svg className="wm-mark wm-coin" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">
-        <circle cx="16" cy="16" r="15" fill="currentColor" />
-        <circle cx="16" cy="16" r="11.6" fill="none" stroke="var(--wm-ink, #0e4a2e)" strokeWidth="1.6" opacity=".55" />
-        <text x="16" y="21.8" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--wm-ink, #0e4a2e)" fontFamily="'Cairo Variable', sans-serif">{'\u062C'}</text>
+      <svg className="wm-mark wm-coin" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="19" fill="currentColor" />
+        <circle cx="20" cy="20" r="15.2" fill="none" stroke="var(--wm-ink, #0e4a2e)" strokeWidth="1.6" opacity=".55" />
+        <text x="20" y="27.6" textAnchor="middle" fontSize="21" fontWeight="800" fill="var(--wm-ink, #0e4a2e)" fontFamily="'Cairo Variable', sans-serif">{'\u00A3'}</text>
       </svg>
       <span className="wm-en" aria-hidden="true">{config.appName.en}</span>
       <i className="wm-sep" aria-hidden="true" />

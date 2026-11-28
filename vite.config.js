@@ -52,6 +52,7 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.a
 self.addEventListener('fetch',e=>{
   const r=e.request;
   if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+  if(r.mode==='navigate'){e.respondWith(fetch(r,{cache:'no-store'}).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put('./',copy));return res}).catch(()=>caches.match('./')));return}
   e.respondWith(caches.match(r,{ignoreSearch:true}).then(hit=>hit||fetch(r).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy));return res}).catch(()=>r.mode==='navigate'?caches.match('./'):Response.error())));
 });
 `;
@@ -70,5 +71,6 @@ const cssPlugin = () => ({
 export default defineConfig({
   base: './',
   plugins: [react(), brandPlugin(), cssPlugin()],
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   test: { environment: 'node', include: ['tests/**/*.test.js'] },
 });

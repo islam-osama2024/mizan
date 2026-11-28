@@ -148,3 +148,55 @@ describe('daily wage employees', () => {
     expect(m.remaining).toBe(1500);
   });
 });
+
+describe('absence and incentive', () => {
+  const d = (extra) => ({ id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 100, startDate: '2026-11-01', endDate: '2026-11-11', active: true, ...extra });
+  const x = (empId, absentDays, bonus) => ({ id: `${empId}_2026-11`, empId, month: '2026-11', absentDays, bonus });
+  it('absence days come off the days worked, not off the count itself', () => {
+    const m = employeeMonth(d(), [], [], '2026-11', '2026-12-01', [x('d', 2, 0)]);
+    expect(m.days).toBe(10);
+    expect(m.absent).toBe(2);
+    expect(m.paidDays).toBe(8);
+    expect(m.salary).toBe(800);
+  });
+  it('absence cannot exceed days worked', () => {
+    const m = employeeMonth(d(), [], [], '2026-11', '2026-12-01', [x('d', 99, 0)]);
+    expect(m.paidDays).toBe(0);
+    expect(m.salary).toBe(0);
+  });
+  it('incentive is added to pay, then advances are deducted', () => {
+    const m = employeeMonth(d(), [adv('d', '2026-11-05', 200)], [], '2026-11', '2026-12-01', [x('d', 2, 150)]);
+    expect(m.salary).toBe(950);
+    expect(m.remaining).toBe(750);
+  });
+  it('incentive also works for monthly employees', () => {
+    const m = employeeMonth(emp('m', 2000), [adv('m', '2026-11-05', 500)], [], '2026-11', '2026-11-28', [x('m', 0, 300)]);
+    expect(m.salary).toBe(2300);
+    expect(m.remaining).toBe(1800);
+  });
+  it('absence is ignored for monthly employees', () => {
+    const m = employeeMonth(emp('m', 2000), [], [], '2026-11', '2026-11-28', [x('m', 3, 0)]);
+    expect(m.salary).toBe(2000);
+  });
+  it('a paid month stays frozen even if extras change', () => {
+    const p = [{ id: 'p', empId: 'd', month: '2026-11', salary: 950, amount: 950, paidAt: '2026-11-30', days: 10, absent: 2, bonus: 150 }];
+    const m = employeeMonth(d(), [], p, '2026-11', '2026-12-01', [x('d', 0, 0)]);
+    expect(m.salary).toBe(950);
+    expect(m.bonus).toBe(150);
+    expect(m.absent).toBe(2);
+  });
+});
+
+describe('leave days', () => {
+  const d = { id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 100, startDate: '2026-11-01', endDate: '2026-11-11', active: true };
+  it('paid leave is recorded and does not reduce pay', () => {
+    const m = employeeMonth(d, [], [], '2026-11', '2026-12-01', [{ id: 'x', empId: 'd', month: '2026-11', absentDays: 1, leaveDays: 2, bonus: 0 }]);
+    expect(m.leave).toBe(2);
+    expect(m.paidDays).toBe(9);
+    expect(m.salary).toBe(900);
+  });
+  it('leave plus absence cannot exceed days worked', () => {
+    const m = employeeMonth(d, [], [], '2026-11', '2026-12-01', [{ id: 'x', empId: 'd', month: '2026-11', absentDays: 8, leaveDays: 9, bonus: 0 }]);
+    expect(m.leave).toBe(2);
+  });
+});

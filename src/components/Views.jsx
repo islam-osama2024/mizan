@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Icon, Chevron, Logo, CountUp } from './ui.jsx';
+import { Icon, Chevron, Logo, CountUp, Field } from './ui.jsx';
 import { useApp } from '../context.js';
-import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked } from '../lib/calc.js';
+import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked, parseAmount } from '../lib/calc.js';
 
 const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('');
 
@@ -35,14 +35,14 @@ function Stat({ label, value, tone }) {
 
 export function Home() {
   const { t, data, month, fmt, go, confirm, dispatch, toast, openEmployee, loadDemo, config } = useApp();
-  const s = useMemo(() => monthSummary(data.employees, data.advances, data.payouts, month), [data, month]);
+  const s = useMemo(() => monthSummary(data.employees, data.advances, data.payouts, month, todayISO(), data.extras), [data, month]);
 
   const closeMonth = async () => {
     const open = s.rows.filter((r) => !r.paid);
     if (!open.length) return;
     const total = open.reduce((a, r) => a + r.remaining, 0);
     if (await confirm(t.confirmPayAll(open.length, fmt.money(total)), { label: t.closeMonth })) {
-      open.forEach((r) => dispatch({ type: 'payout/add', empId: r.emp.id, month, salary: r.salary, amount: r.remaining, paidAt: todayISO() }));
+      open.forEach((r) => dispatch({ type: 'payout/add', empId: r.emp.id, month, salary: r.salary, amount: r.remaining, paidAt: todayISO(), days: r.days ?? 0, absent: r.absent, bonus: r.bonus, leave: r.leave }));
       toast(t.paidToast);
     }
   };
@@ -169,15 +169,51 @@ function Profile({ emp }) {
   );
 }
 
+function Adjustments({ emp, m }) {
+  const { t, month, dispatch } = useApp();
+  const { data } = useApp();
+  const ex = (data.extras || []).find((x) => x.empId === emp.id && x.month === month);
+  const [absent, setAbsent] = useState(String(ex?.absentDays || ''));
+  const [leave, setLeave] = useState(String(ex?.leaveDays || ''));
+  const [bonus, setBonus] = useState(ex?.bonus ? String(ex.bonus) : '');
+  useEffect(() => { setAbsent(String(ex?.absentDays || '')); setLeave(String(ex?.leaveDays || '')); setBonus(ex?.bonus ? String(ex.bonus) : ''); }, [emp.id, month, ex?.absentDays, ex?.leaveDays, ex?.bonus]);
+  const commit = () => {
+    const a = Math.min(Math.round(parseAmount(absent)) || 0, m.days ?? 0);
+    const l = Math.min(Math.round(parseAmount(leave)) || 0, Math.max(0, (m.days ?? 0) - a));
+    const b = parseAmount(bonus) || 0;
+    dispatch({ type: 'extra/set', empId: emp.id, month, absentDays: m.daily ? a : 0, leaveDays: m.daily ? l : 0, bonus: b });
+  };
+  return (
+    <section className="adjust" aria-label={t.adjustments}>
+      <div className={m.daily ? 'two' : ''}>
+        {m.daily && (
+          <Field label={t.leaveDays} hint={t.leaveHint} id="x-leave">
+            <input id="x-leave" inputMode="numeric" value={leave} disabled={m.paid} onChange={(e) => setLeave(e.target.value)} onBlur={commit} placeholder="0" />
+          </Field>
+        )}
+        {m.daily && (
+          <Field label={t.absentDays} hint={t.daysWorkedHint(m.days)} id="x-absent">
+            <input id="x-absent" inputMode="numeric" value={absent} disabled={m.paid} onChange={(e) => setAbsent(e.target.value)} onBlur={commit} placeholder="0" />
+          </Field>
+        )}
+        <Field label={t.bonus} hint={t.optional} id="x-bonus">
+          <input id="x-bonus" inputMode="decimal" value={bonus} disabled={m.paid} onChange={(e) => setBonus(e.target.value)} onBlur={commit} placeholder="0" />
+        </Field>
+      </div>
+      {m.paid && <p className="muted small">{t.closedMonthNote}</p>}
+    </section>
+  );
+}
+
 export function EmployeeDetail({ id }) {
   const { t, data, month, fmt, go, dispatch, toast, confirm, openAdvance, openEmployee } = useApp();
   const emp = data.employees.find((e) => e.id === id);
   if (!emp) return <section className="empty"><p>—</p><button className="btn ghost" onClick={() => go('/')}>{t.back}</button></section>;
-  const m = employeeMonth(emp, data.advances, data.payouts, month);
+  const m = employeeMonth(emp, data.advances, data.payouts, month, todayISO(), data.extras);
 
   const pay = async () => {
     if (await confirm(t.confirmPay(emp.name, fmt.money(m.remaining)), { label: t.markPaid })) {
-      dispatch({ type: 'payout/add', empId: emp.id, month, salary: m.salary, amount: m.remaining, paidAt: todayISO() });
+      dispatch({ type: 'payout/add', empId: emp.id, month, salary: m.salary, amount: m.remaining, paidAt: todayISO(), days: m.days ?? 0, absent: m.absent, bonus: m.bonus, leave: m.leave });
       toast(t.paidToast);
     }
   };
@@ -191,7 +227,7 @@ export function EmployeeDetail({ id }) {
   };
 
   // Last 6 months
-  const hist = [0, 1, 2, 3, 4, 5].map((i) => addMonths(month, -i)).map((mm) => ({ mm, r: employeeMonth(emp, data.advances, data.payouts, mm) })).filter((h) => h.r.advancesTotal > 0 || h.r.paid || h.mm === month);
+  const hist = [0, 1, 2, 3, 4, 5].map((i) => addMonths(month, -i)).map((mm) => ({ mm, r: employeeMonth(emp, data.advances, data.payouts, mm, todayISO(), data.extras) })).filter((h) => h.r.advancesTotal > 0 || h.r.paid || h.mm === month);
 
   const worked = m.salary - m.advancesTotal;
   return (
@@ -208,9 +244,12 @@ export function EmployeeDetail({ id }) {
       <Employment emp={emp} />
       <Profile emp={emp} />
       <MonthBar />
+      <Adjustments emp={emp} m={m} />
 
       <section className="calc" aria-label={t.remaining}>
-        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && !m.paid && <small> ({t.daysTimes(fmt.num(m.days), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.salary)}</b></div>
+        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && <small> ({m.absent > 0 ? t.daysAbsent(fmt.num(m.days), fmt.num(m.absent), fmt.num(m.paidDays)) + ' ' : ''}{t.daysTimes(fmt.num(m.paidDays), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.base)}</b></div>
+        {m.daily && m.leave > 0 && <p className="hint-line">{t.leaveLine(fmt.num(m.leave))}</p>}
+        {m.bonus > 0 && <div className="calc-row plus"><span>{t.bonus}</span><b>+ {fmt.money(m.bonus)}</b></div>}
         <div className="calc-row minus"><span>{t.advances} <small>({t.advancesCount(m.advances.length)})</small></span><b>− {fmt.money(m.advancesTotal)}</b></div>
         <div className={`calc-total ${m.paid ? 'done' : ''}`}>
           <span>{m.paid ? t.paidDone : t.remaining}</span>

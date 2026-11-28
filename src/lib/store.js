@@ -4,7 +4,7 @@ import config from '../../brand.config.js';
 import { money, uid, monthOf, payoutFor, todayISO } from './calc.js';
 
 export const SCHEMA_VERSION = 1;
-export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [] });
+export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [], extras: [] });
 
 /** Validate + normalise untrusted data (from storage or an imported file). */
 export function sanitize(raw) {
@@ -62,9 +62,22 @@ export function sanitize(raw) {
       salary: num(p.salary),
       amount: num(p.amount),
       paidAt: isoDate(p.paidAt),
+      ...(p.days !== undefined ? { days: Math.round(num(p.days)) } : {}),
+      ...(p.absent !== undefined ? { absent: Math.round(num(p.absent)) } : {}),
+      ...(p.bonus !== undefined ? { bonus: num(p.bonus) } : {}),
+      ...(p.leave !== undefined ? { leave: Math.round(num(p.leave)) } : {}),
     };
   });
-  return { version: SCHEMA_VERSION, employees, advances, payouts };
+  const seenX = new Set();
+  const extras = (Array.isArray(raw.extras) ? raw.extras : []).map((x) => {
+    if (!ids.has(x.empId)) throw new Error('invalid');
+    const m = month(x.month);
+    const key = `${x.empId}_${m}`;
+    if (seenX.has(key)) throw new Error('invalid');
+    seenX.add(key);
+    return { id: key, empId: x.empId, month: m, absentDays: Math.round(num(x.absentDays ?? 0)), leaveDays: Math.round(num(x.leaveDays ?? 0)), bonus: num(x.bonus ?? 0) };
+  });
+  return { version: SCHEMA_VERSION, employees, advances, payouts, extras };
 }
 
 export function load(storage = globalThis.localStorage) {
@@ -120,6 +133,7 @@ export function reducer(state, action) {
         employees: state.employees.filter((e) => e.id !== id),
         advances: state.advances.filter((a) => a.empId !== id),
         payouts: state.payouts.filter((p) => p.empId !== id),
+        extras: (state.extras || []).filter((x) => x.empId !== id),
       };
     }
     case 'advance/add': {
@@ -134,9 +148,17 @@ export function reducer(state, action) {
       return { ...state, advances: state.advances.filter((a) => a.id !== action.id) };
     }
     case 'payout/add': {
-      const { empId, month, salary, amount, paidAt } = action;
+      const { empId, month, salary, amount, paidAt, days, absent, bonus, leave } = action;
       if (payoutFor(state.payouts, empId, month)) return state;
-      return { ...state, payouts: [...state.payouts, { id: uid(), empId, month, salary, amount, paidAt: paidAt || todayISO() }] };
+      return { ...state, payouts: [...state.payouts, { id: uid(), empId, month, salary, amount, paidAt: paidAt || todayISO(), ...(days !== undefined ? { days, absent, bonus, leave: leave ?? 0 } : {}) }] };
+    }
+    case 'extra/set': {
+      const { empId, month, absentDays = 0, leaveDays = 0, bonus = 0 } = action;
+      if (payoutFor(state.payouts, empId, month)) return state; // closed month
+      const id = `${empId}_${month}`;
+      const rest = (state.extras || []).filter((x) => x.id !== id);
+      if (!absentDays && !leaveDays && !bonus) return { ...state, extras: rest };
+      return { ...state, extras: [...rest, { id, empId, month, absentDays, leaveDays, bonus }] };
     }
     case 'payout/undo':
       return { ...state, payouts: state.payouts.filter((p) => !(p.empId === action.empId && p.month === action.month)) };
@@ -156,5 +178,6 @@ export function demoData(month) {
     employees,
     advances: [adv(0, 3, 300, 'سلفة أسبوعية'), adv(0, 10, 300, 'سلفة أسبوعية'), adv(0, 17, 400, ''), adv(1, 5, 500, 'ظروف عائلية'), adv(1, 12, 250, ''), adv(2, 8, 200, ''), adv(2, 15, 300, 'سلفة'), adv(3, 4, 600, 'إيجار')],
     payouts: [],
+    extras: [],
   };
 }

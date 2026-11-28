@@ -92,3 +92,27 @@ describe('pay type', () => {
     expect(d.employees[1].dailyWage).toBe(0);
   });
 });
+
+describe('extras (absence and incentive)', () => {
+  const base = () => sanitize({ version: 1, employees: [{ id: 'a', name: 'X', salary: 1000 }], advances: [], payouts: [] });
+  it('old data without extras loads as empty', () => expect(base().extras).toEqual([]));
+  it('set, update and clear', () => {
+    let s = reducer(base(), { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 2, bonus: 100 });
+    expect(s.extras).toHaveLength(1);
+    s = reducer(s, { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 0, bonus: 250 });
+    expect(s.extras).toHaveLength(1);
+    expect(s.extras[0].bonus).toBe(250);
+    s = reducer(s, { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 0, bonus: 0 });
+    expect(s.extras).toHaveLength(0);
+  });
+  it('a closed month rejects changes', () => {
+    const s0 = { ...base(), payouts: [{ id: 'p', empId: 'a', month: '2026-11', salary: 1000, amount: 1000, paidAt: '2026-11-30' }] };
+    expect(reducer(s0, { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 0, bonus: 50 })).toBe(s0);
+  });
+  it('survives sanitize and is removed with the employee', () => {
+    let s = reducer(base(), { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 1, bonus: 10 });
+    expect(sanitize(JSON.parse(JSON.stringify(s))).extras).toHaveLength(1);
+    s = reducer(s, { type: 'employee/remove', id: 'a' });
+    expect(s.extras).toHaveLength(0);
+  });
+});
