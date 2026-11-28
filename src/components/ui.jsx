@@ -143,9 +143,9 @@ export function Confirm({ text, confirmLabel, cancelLabel, danger, onYes, onNo }
 export function Wordmark({ config, size = 'md' }) {
   return (
     <span className={`wordmark ${size}`} dir="ltr" aria-label={`${config.appName.ar} ${config.appName.en}`}>
-      <svg className="wm-mark" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 5v21M10 26h12" />
-        <g className="wm-beam"><path d="M5 10l11-3 11 3" /><path d="M5 10l-3 8a3.5 3.5 0 006 0zM27 10l-3 8a3.5 3.5 0 006 0z" /></g>
+      <svg className="wm-mark" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="currentColor" />
+        <g className="wm-bars" fill="var(--wm-ink, #0e4a2e)"><rect x="7" y="16" width="4.5" height="9" rx="1.6" /><rect x="13.75" y="11" width="4.5" height="14" rx="1.6" /><rect x="20.5" y="6.5" width="4.5" height="18.5" rx="1.6" /></g>
       </svg>
       <span className="wm-en" aria-hidden="true">{config.appName.en}</span>
       <i className="wm-sep" aria-hidden="true" />

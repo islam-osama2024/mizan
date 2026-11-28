@@ -107,3 +107,16 @@ export function monthSummary(employees, advances, payouts, month) {
 
 export const uid = () =>
   (globalThis.crypto?.randomUUID?.() ?? `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+
+export const validISODate = (v) => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z')));
+const dayNum = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+/**
+ * Days worked, counted as end minus start (the start day counts, the end day does not):
+ * 20th to 25th = 5 days. With no end date it counts up to today. Information only,
+ * it never changes salary math. Returns null with no start date, 0 if the range is backwards.
+ */
+export function daysWorked(startDate, endDate, today) {
+  if (!startDate || !validISODate(startDate)) return null;
+  const end = endDate && validISODate(endDate) ? endDate : today;
+  return Math.max(0, Math.round(dayNum(end) - dayNum(startDate)));
+}

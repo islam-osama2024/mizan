@@ -24,6 +24,7 @@ export function sanitize(raw) {
     return String(v);
   };
   if (!Array.isArray(raw.employees) || !Array.isArray(raw.advances) || !Array.isArray(raw.payouts)) throw new Error('invalid');
+  const optDate = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")) ? v : "");
   const employees = raw.employees.map((e) => ({
     id: str(e.id, 80) || uid(),
     name: str(e.name, 80).trim(),
@@ -31,6 +32,8 @@ export function sanitize(raw) {
     phone: str(e.phone, 30),
     address: str(e.address, 200),
     nationalId: String(e.nationalId ?? '').replace(/\D/g, '').slice(0, 14),
+    startDate: optDate(e.startDate),
+    endDate: optDate(e.endDate),
     createdAt: Number(e.createdAt) || 0,
     salary: num(e.salary),
     active: e.active !== false,

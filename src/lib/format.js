@@ -25,6 +25,10 @@ export const makeFormatters = (lang) => {
       const [y, m, d] = iso.split('-').map(Number);
       return new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
     },
+    dateFull: (iso) => {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+    },
     weekday: (iso) => {
       const [y, m, d] = iso.split('-').map(Number);
       return new Intl.DateTimeFormat(l, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));

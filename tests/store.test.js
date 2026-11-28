@@ -70,3 +70,15 @@ describe('csv export', () => {
     expect(csv).not.toContain('29901010123456');
   });
 });
+
+describe('employment dates', () => {
+  it('keeps valid dates and drops junk', () => {
+    const d = sanitize({ version: 1, employees: [{ id: 'a', name: 'X', salary: 1, startDate: '2026-11-20', endDate: 'nope' }], advances: [], payouts: [] });
+    expect(d.employees[0].startDate).toBe('2026-11-20');
+    expect(d.employees[0].endDate).toBe('');
+  });
+  it('old data without dates still loads', () => {
+    const d = sanitize({ version: 1, employees: [{ id: 'a', name: 'X', salary: 1 }], advances: [], payouts: [] });
+    expect(d.employees[0].startDate).toBe('');
+  });
+});

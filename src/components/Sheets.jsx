@@ -21,6 +21,7 @@ export function AdvanceSheet({ empId, onClose }) {
     if (!(n > 0)) er.amount = t.errAmount;
     if (!date) er.date = t.errDate;
     if (!er.emp && date && payoutFor(data.payouts, emp, monthOf(date))) er.date = t.monthLocked;
+    if (endDate && startDate && endDate < startDate) er.end = t.errEndDate;
     setErrs(er);
     if (Object.keys(er).length) return;
     dispatch({ type: 'advance/add', advance: { id: uid(), empId: emp, date, amount: n, note: note.trim() } });
@@ -66,6 +67,8 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
   const [salary, setSalary] = useState(existing ? String(existing.salary) : '');
   const [address, setAddress] = useState(existing?.address || '');
   const [nid, setNid] = useState(existing?.nationalId || '');
+  const [startDate, setStartDate] = useState(existing?.startDate || '');
+  const [endDate, setEndDate] = useState(existing?.endDate || '');
   const [active, setActive] = useState(existing ? existing.active : true);
   const [errs, setErrs] = useState({});
 
@@ -79,7 +82,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
     if (!validNationalId(nidDigits)) er.nid = t.errNationalId;
     setErrs(er);
     if (Object.keys(er).length) return;
-    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: s, active } });
+    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: s, startDate, endDate, active } });
     toast(t.empSaved);
     onClose();
   };
@@ -113,6 +116,14 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
         <Field label={t.address} hint={t.optional} id="e-addr">
           <input id="e-addr" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />
         </Field>
+        <div className="two">
+          <Field label={t.startDate} hint={t.optional} id="e-start">
+            <input id="e-start" type="date" dir="ltr" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </Field>
+          <Field label={t.endDate} hint={t.endDateHint} error={errs.end} id="e-end">
+            <input id="e-end" type="date" dir="ltr" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
+          </Field>
+        </div>
         <Field label={t.nationalId} hint={`${t.nationalIdHint}, ${t.optional}`} error={errs.nid} id="e-nid">
           <input id="e-nid" inputMode="numeric" autoComplete="off" maxLength={20} dir="ltr" className="mono" value={nid} onChange={(e) => setNid(e.target.value)} />
         </Field>

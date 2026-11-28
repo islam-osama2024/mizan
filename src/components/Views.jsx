@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Icon, Chevron, Logo, CountUp } from './ui.jsx';
 import { useApp } from '../context.js';
-import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor } from '../lib/calc.js';
+import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked } from '../lib/calc.js';
 
 const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('');
 
@@ -127,6 +127,25 @@ export function Home() {
   );
 }
 
+function Employment({ emp }) {
+  const { t, fmt } = useApp();
+  if (!emp.startDate) return null;
+  const today = todayISO();
+  const days = daysWorked(emp.startDate, emp.endDate, today);
+  const full = (iso) => fmt.dateFull(iso);
+  return (
+    <section className="employment" aria-label={t.employment}>
+      <div className="emp-range">
+        <div><span>{t.startDate}</span><b>{full(emp.startDate)}</b></div>
+        <i aria-hidden="true" />
+        <div><span>{t.endDate}</span><b>{emp.endDate ? full(emp.endDate) : t.present}</b></div>
+      </div>
+      <div className="emp-days"><b>{fmt.num(days)}</b><span>{t.daysWorked}</span></div>
+      <p className="muted small">{emp.endDate ? t.daysHowEnded : t.daysHowOngoing}</p>
+    </section>
+  );
+}
+
 function Profile({ emp }) {
   const { t } = useApp();
   const [shown, setShown] = useState(false);
@@ -186,6 +205,7 @@ export function EmployeeDetail({ id }) {
         <button className="icon-btn" onClick={() => openEmployee(emp.id)} aria-label={t.edit}><Icon name="edit" /></button>
       </div>
       <div className="layout"><div className="col-a">
+      <Employment emp={emp} />
       <Profile emp={emp} />
       <MonthBar />
 

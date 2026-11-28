@@ -92,3 +92,23 @@ describe('month summary and drawer total', () => {
     expect(monthSummary(e2, advs, [], '2026-11').rows).toHaveLength(1);
   });
 });
+
+import { daysWorked, validISODate } from '../src/lib/calc.js';
+describe('days worked', () => {
+  it('counts end minus start: 20th to 25th is 5 days', () => expect(daysWorked('2026-11-20', '2026-11-25', '2026-12-01')).toBe(5));
+  it('same day is 0', () => expect(daysWorked('2026-11-20', '2026-11-20', '2026-12-01')).toBe(0));
+  it('counts to today when there is no end date', () => expect(daysWorked('2026-11-20', '', '2026-11-28')).toBe(8));
+  it('crosses months and leap years', () => {
+    expect(daysWorked('2026-10-30', '2026-11-02', '2027-01-01')).toBe(3);
+    expect(daysWorked('2028-02-27', '2028-03-01', '2028-03-02')).toBe(3);
+  });
+  it('null without a start, 0 if backwards', () => {
+    expect(daysWorked('', '', '2026-11-28')).toBeNull();
+    expect(daysWorked('2026-11-25', '2026-11-20', '2026-11-28')).toBe(0);
+  });
+  it('validates ISO dates', () => {
+    expect(validISODate('')).toBe(true);
+    expect(validISODate('2026-02-30x')).toBe(false);
+    expect(validISODate('2026-11-20')).toBe(true);
+  });
+});
