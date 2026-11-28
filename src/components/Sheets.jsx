@@ -64,6 +64,8 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
   const [name, setName] = useState(existing?.name || '');
   const [role, setRole] = useState(existing?.role || '');
   const [phone, setPhone] = useState(existing?.phone || '');
+  const [payType, setPayType] = useState(existing?.payType || 'monthly');
+  const [dailyWage, setDailyWage] = useState(existing?.dailyWage ? String(existing.dailyWage) : '');
   const [salary, setSalary] = useState(existing ? String(existing.salary) : '');
   const [address, setAddress] = useState(existing?.address || '');
   const [nid, setNid] = useState(existing?.nationalId || '');
@@ -77,12 +79,15 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
     const er = {};
     const s = parseAmount(salary);
     if (!name.trim()) er.name = t.errName;
-    if (!(s > 0)) er.salary = t.errSalary;
+    const dw = parseAmount(dailyWage);
+    if (payType === 'monthly' && !(s > 0)) er.salary = t.errSalary;
+    if (payType === 'daily' && !(dw > 0)) er.daily = t.errDaily;
+    if (payType === 'daily' && !startDate) er.start = t.errStartNeeded;
     const nidDigits = normalizeDigits(nid);
     if (!validNationalId(nidDigits)) er.nid = t.errNationalId;
     setErrs(er);
     if (Object.keys(er).length) return;
-    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: s, startDate, endDate, active } });
+    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: payType === 'monthly' ? s : 0, payType, dailyWage: payType === 'daily' ? dw : 0, startDate, endDate, active } });
     toast(t.empSaved);
     onClose();
   };
@@ -102,10 +107,20 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
         <Field label={t.name} error={errs.name} id="e-name">
           <input id="e-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoComplete="off" data-autofocus />
         </Field>
+        <div className="seg paytype" role="group" aria-label={t.payType}>
+          <button type="button" aria-pressed={payType === 'monthly'} onClick={() => setPayType('monthly')}>{t.payMonthly}</button>
+          <button type="button" aria-pressed={payType === 'daily'} onClick={() => setPayType('daily')}>{t.payDaily}</button>
+        </div>
         <div className="two">
-          <Field label={t.monthlySalary} hint={useApp().fmt.currency} error={errs.salary} id="e-salary">
-            <input id="e-salary" inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} autoComplete="off" />
-          </Field>
+          {payType === 'monthly' ? (
+            <Field label={t.monthlySalary} hint={useApp().fmt.currency} error={errs.salary} id="e-salary">
+              <input id="e-salary" inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} autoComplete="off" />
+            </Field>
+          ) : (
+            <Field label={t.dailyWage} hint={useApp().fmt.currency} error={errs.daily} id="e-daily">
+              <input id="e-daily" inputMode="decimal" value={dailyWage} onChange={(e) => setDailyWage(e.target.value)} autoComplete="off" />
+            </Field>
+          )}
           <Field label={t.role} hint={t.optional} id="e-role">
             <input id="e-role" value={role} maxLength={80} onChange={(e) => setRole(e.target.value)} />
           </Field>
@@ -117,7 +132,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
           <input id="e-addr" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />
         </Field>
         <div className="two">
-          <Field label={t.startDate} hint={t.optional} id="e-start">
+          <Field label={t.startDate} hint={payType === 'daily' ? '' : t.optional} error={errs.start} id="e-start">
             <input id="e-start" type="date" dir="ltr" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
           <Field label={t.endDate} hint={t.endDateHint} error={errs.end} id="e-end">

@@ -143,13 +143,33 @@ export function Confirm({ text, confirmLabel, cancelLabel, danger, onYes, onNo }
 export function Wordmark({ config, size = 'md' }) {
   return (
     <span className={`wordmark ${size}`} dir="ltr" aria-label={`${config.appName.ar} ${config.appName.en}`}>
-      <svg className="wm-mark" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">
-        <rect width="32" height="32" rx="9" fill="currentColor" />
-        <g className="wm-bars" fill="var(--wm-ink, #0e4a2e)"><rect x="7" y="16" width="4.5" height="9" rx="1.6" /><rect x="13.75" y="11" width="4.5" height="14" rx="1.6" /><rect x="20.5" y="6.5" width="4.5" height="18.5" rx="1.6" /></g>
+      <svg className="wm-mark wm-coin" viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="currentColor" />
+        <circle cx="16" cy="16" r="11.6" fill="none" stroke="var(--wm-ink, #0e4a2e)" strokeWidth="1.6" opacity=".55" />
+        <text x="16" y="21.8" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--wm-ink, #0e4a2e)" fontFamily="'Cairo Variable', sans-serif">{'\u062C'}</text>
       </svg>
       <span className="wm-en" aria-hidden="true">{config.appName.en}</span>
       <i className="wm-sep" aria-hidden="true" />
       <span className="wm-ar" lang="ar" dir="rtl" aria-hidden="true">{config.appName.ar}</span>
     </span>
+  );
+}
+
+/** Short intro on first open of a session: coin spins in, Ruqaa name writes in. */
+export function Splash({ config, lang }) {
+  const [show, setShow] = useState(() => {
+    if (reduced()) return false;
+    try { if (sessionStorage.getItem('mizan-splash')) return false; sessionStorage.setItem('mizan-splash', '1'); } catch { /* ignore */ }
+    return true;
+  });
+  useEffect(() => { if (!show) return; const h = setTimeout(() => setShow(false), 2900); return () => clearTimeout(h); }, [show]);
+  if (!show) return null;
+  return (
+    <div className="intro" aria-hidden="true" onClick={() => setShow(false)}>
+      <div className="intro-in">
+        <Wordmark config={config} size="xxl" />
+        <p className="intro-tag">{config.tagline[lang]}</p>
+      </div>
+    </div>
   );
 }

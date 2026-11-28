@@ -5,7 +5,7 @@ import { AppCtx } from './context.js';
 import { load, save, reducer, loadPrefs, savePrefs, demoData } from './lib/store.js';
 import { makeFormatters } from './lib/format.js';
 import { monthOf, todayISO } from './lib/calc.js';
-import { Icon, Logo, Toasts, Confirm, Wordmark } from './components/ui.jsx';
+import { Icon, Logo, Toasts, Confirm, Wordmark, Splash } from './components/ui.jsx';
 import { Home, EmployeeDetail, Team } from './components/Views.jsx';
 import { AdvanceSheet, EmployeeSheet } from './components/Sheets.jsx';
 import Settings from './components/Settings.jsx';
@@ -165,6 +165,7 @@ export default function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>{t.skip}</a>
+      <Splash config={config} lang={lang} />
       <header className="appbar">
         <div className="brand">
           <span className="brand-logo" aria-hidden="true">{logo}</span>

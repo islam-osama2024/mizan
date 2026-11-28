@@ -10,6 +10,8 @@ Built for a chicken shop, designed to be re-branded in minutes for any other bus
 
 - **Employees**: name, role, phone, address, national ID (masked, tap to reveal), monthly salary.
 - **Employment dates**: start and end date (empty end = "Present"). Days worked are shown on the profile as end minus start (20th to 25th = 5 days). It is information only and does not change pay.
+- **Pay types**: monthly salary, or daily wage (اليومية). Daily pay = days worked in the month x daily wage; advances are deducted the same way for both.
+- **Intro and wordmark**: short animated intro (coin flip, Ruqaa name written in) once per session, turned off for reduced-motion.
 - **Advances**: log an advance with date, amount and note, per employee, any time in the month.
 - **Automatic deduction**: salary 2000, advance 200 gives 1800 remaining, another 300 gives 1500.
 - **Month summary**: total salaries, total advances, remaining, and **out of the drawer** (advances already handed out plus remaining salaries already paid).

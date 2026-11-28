@@ -9,7 +9,7 @@ const data = {
   employees: [
     emp('e1', 'محمود السيد', 'جزار', 3500, { phone: '01000000001', address: 'شارع التحرير، قويسنا', nationalId: '11111111111111', startDate: '2026-11-20' }),
     emp('e2', 'أحمد علي', 'كاشير', 3000, { startDate: '2026-11-01', endDate: '2026-11-25' }),
-    emp('e3', 'يوسف حسن', 'توصيل', 2000),
+    emp('e3', 'يوسف حسن', 'توصيل', 0, { payType: 'daily', dailyWage: 150, startDate: '2026-11-10' }),
     emp('e4', 'كريم عادل', 'عامل', 2500),
   ],
   advances: [adv(1, 'e1', '03', 300, 'سلفة أسبوعية'), adv(2, 'e1', '10', 300, 'سلفة أسبوعية'), adv(3, 'e1', '17', 400), adv(4, 'e2', '05', 500, 'ظروف عائلية'), adv(5, 'e2', '12', 250), adv(6, 'e3', '08', 200), adv(7, 'e3', '15', 300, 'سلفة'), adv(8, 'e4', '04', 600, 'إيجار')],
@@ -21,6 +21,7 @@ async function shot(name, { w, h, hash = '#/', lang = 'ar', theme = 'light', mob
   const page = await browser.newPage();
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile });
   await page.evaluateOnNewDocument((k, d, l, th) => {
+    sessionStorage.setItem('mizan-splash', '1');
     localStorage.setItem(k, JSON.stringify(d));
     localStorage.setItem(k + ':prefs', JSON.stringify({ lang: l, theme: th }));
   }, key, data, lang, theme);
@@ -54,6 +55,8 @@ await shot('mobile-advance-sheet', { ...phone, act: async (p) => { await toNov(p
 await shot('mobile-home-dark', { ...phone, theme: 'dark', act: toNov });
 await shot('mobile-advance-sheet-dark', { ...phone, theme: 'dark', act: async (p) => { await toNov(p); await p.click('.fab'); await p.select('#f-emp', 'e2'); await p.type('#f-amount', '250'); } });
 await shot('mobile-english', { ...phone, lang: 'en', act: toNov });
+await shot('mobile-daily', { ...phone, hash: '#/e/e3', act: toNov, full: true });
+await shot('mobile-edit-daily', { ...phone, hash: '#/e/e3', theme: 'dark', act: async (p) => { await toNov(p); await p.click('.detail-top > .icon-btn:last-child'); } });
 await shot('mobile-settings', { ...phone, hash: '#/settings' });
 await shot('desktop-home', { ...desk, act: toNov });
 await shot('desktop-employee', { ...desk, hash: '#/e/e1', act: toNov });

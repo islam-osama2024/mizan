@@ -210,7 +210,7 @@ export function EmployeeDetail({ id }) {
       <MonthBar />
 
       <section className="calc" aria-label={t.remaining}>
-        <div className="calc-row"><span>{t.salary}</span><b>{fmt.money(m.salary)}</b></div>
+        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && !m.paid && <small> ({t.daysTimes(fmt.num(m.days), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.salary)}</b></div>
         <div className="calc-row minus"><span>{t.advances} <small>({t.advancesCount(m.advances.length)})</small></span><b>− {fmt.money(m.advancesTotal)}</b></div>
         <div className={`calc-total ${m.paid ? 'done' : ''}`}>
           <span>{m.paid ? t.paidDone : t.remaining}</span>
@@ -295,7 +295,7 @@ export function Team() {
                   <span className="emp-name">{e.name}{!e.active && <em className="tag">{t.archived}</em>}</span>
                   <span className="emp-sub">{e.role || '\u00A0'}</span>
                 </span>
-                <span className="emp-rest"><small>{t.salary}</small><b>{fmt.money(e.salary)}</b></span>
+                <span className="emp-rest"><small>{e.payType === 'daily' ? t.perDay : t.salary}</small><b>{fmt.money(e.payType === 'daily' ? e.dailyWage : e.salary)}</b></span>
               </button>
               <button className="icon-btn" onClick={() => openEmployee(e.id)} aria-label={`${t.edit} ${e.name}`}><Icon name="edit" /></button>
             </div>

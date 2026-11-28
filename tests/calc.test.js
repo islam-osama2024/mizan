@@ -112,3 +112,39 @@ describe('days worked', () => {
     expect(validISODate('2026-11-20')).toBe(true);
   });
 });
+
+import { monthDaysWorked } from '../src/lib/calc.js';
+describe('daily wage employees', () => {
+  const d = (extra) => ({ id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 150, active: true, ...extra });
+  it('days inside a month: 20th to 25th is 5', () => expect(monthDaysWorked(d({ startDate: '2026-11-20', endDate: '2026-11-25' }), '2026-11', '2026-12-05')).toBe(5));
+  it('clips to the month for ranges that span months', () => {
+    const e = d({ startDate: '2026-10-25', endDate: '2026-11-05' });
+    expect(monthDaysWorked(e, '2026-10', '2026-12-01')).toBe(7);
+    expect(monthDaysWorked(e, '2026-11', '2026-12-01')).toBe(4);
+    expect(monthDaysWorked(e, '2026-12', '2026-12-01')).toBe(0);
+  });
+  it('ongoing: full past months, up to today in the current month', () => {
+    const e = d({ startDate: '2026-10-10' });
+    expect(monthDaysWorked(e, '2026-10', '2026-11-28')).toBe(22);
+    expect(monthDaysWorked(e, '2026-11', '2026-11-28')).toBe(27);
+  });
+  it('no start date means 0 days', () => expect(monthDaysWorked(d({}), '2026-11', '2026-11-28')).toBe(0));
+  it('pay = days x daily wage, advances still deducted', () => {
+    const e = d({ startDate: '2026-11-20', endDate: '2026-11-25' });
+    const m = employeeMonth(e, [adv('d', '2026-11-22', 200)], [], '2026-11', '2026-12-01');
+    expect(m.days).toBe(5);
+    expect(m.salary).toBe(750);
+    expect(m.advancesTotal).toBe(200);
+    expect(m.remaining).toBe(550);
+  });
+  it('a paid month stays frozen even if the wage changes later', () => {
+    const e = d({ startDate: '2026-11-20', endDate: '2026-11-25', dailyWage: 999 });
+    const m = employeeMonth(e, [], [{ id: 'p', empId: 'd', month: '2026-11', salary: 750, amount: 750, paidAt: '2026-11-30' }], '2026-11', '2026-12-01');
+    expect(m.salary).toBe(750);
+  });
+  it('monthly employees are unchanged', () => {
+    const m = employeeMonth(emp('m', 2000), [adv('m', '2026-11-05', 200), adv('m', '2026-11-09', 300)], [], '2026-11', '2026-11-28');
+    expect(m.salary).toBe(2000);
+    expect(m.remaining).toBe(1500);
+  });
+});

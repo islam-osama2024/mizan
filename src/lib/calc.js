@@ -47,18 +47,23 @@ export const payoutFor = (payouts, empId, month) =>
  * - Paid month: frozen from the payout snapshot, so later salary
  *   changes never rewrite history.
  */
-export function employeeMonth(emp, advances, payouts, month) {
+export function employeeMonth(emp, advances, payouts, month, today = todayISO()) {
   const list = advances
     .filter((a) => a.empId === emp.id && monthOf(a.date) === month)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
   const payout = payoutFor(payouts, emp.id, month);
   const advancesTotal = money(list.reduce((s, a) => s + a.amount, 0));
-  const salary = payout ? payout.salary : emp.salary;
+  const daily = emp.payType === 'daily';
+  const days = daily ? monthDaysWorked(emp, month, today) : null;
+  const salary = payout ? payout.salary : daily ? money((Number(emp.dailyWage) || 0) * days) : emp.salary;
   const remaining = payout ? payout.amount : money(Math.max(0, salary - advancesTotal));
   const overdrawn = money(Math.max(0, advancesTotal - salary));
   return {
     emp,
     salary,
+    daily,
+    days,
+    dailyWage: daily ? Number(emp.dailyWage) || 0 : null,
     advances: list,
     advancesTotal,
     remaining,
@@ -84,9 +89,9 @@ export function employeesForMonth(employees, advances, payouts, month) {
  * drawerOut = advances already handed out + remaining salaries already paid.
  * stillDue  = remaining salaries not paid yet.
  */
-export function monthSummary(employees, advances, payouts, month) {
+export function monthSummary(employees, advances, payouts, month, today = todayISO()) {
   const rows = employeesForMonth(employees, advances, payouts, month).map((e) =>
-    employeeMonth(e, advances, payouts, month),
+    employeeMonth(e, advances, payouts, month, today),
   );
   const totalSalaries = money(rows.reduce((s, r) => s + r.salary, 0));
   const totalAdvances = money(rows.reduce((s, r) => s + r.advancesTotal, 0));
@@ -119,4 +124,20 @@ export function daysWorked(startDate, endDate, today) {
   if (!startDate || !validISODate(startDate)) return null;
   const end = endDate && validISODate(endDate) ? endDate : today;
   return Math.max(0, Math.round(dayNum(end) - dayNum(startDate)));
+}
+
+const nextMonthStart = (month) => addMonths(month, 1) + '-01';
+/**
+ * Days a daily-wage employee worked inside one month: the overlap of
+ * [start, end) with the month (start day counts, end day does not).
+ * With no end date it counts up to today. No start date means 0.
+ */
+export function monthDaysWorked(emp, month, today) {
+  if (!emp.startDate) return 0;
+  const monthStart = month + '-01';
+  const from = emp.startDate > monthStart ? emp.startDate : monthStart;
+  const limit = nextMonthStart(month);
+  let to = emp.endDate || today;
+  if (to > limit) to = limit;
+  return Math.max(0, Math.round(dayNum(to) - dayNum(from)));
 }

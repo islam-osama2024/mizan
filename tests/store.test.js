@@ -82,3 +82,13 @@ describe('employment dates', () => {
     expect(d.employees[0].startDate).toBe('');
   });
 });
+
+describe('pay type', () => {
+  it('keeps daily wage for daily employees and defaults to monthly', () => {
+    const d = sanitize({ version: 1, employees: [{ id: 'a', name: 'X', salary: 0, payType: 'daily', dailyWage: 150 }, { id: 'b', name: 'Y', salary: 1000 }], advances: [], payouts: [] });
+    expect(d.employees[0].payType).toBe('daily');
+    expect(d.employees[0].dailyWage).toBe(150);
+    expect(d.employees[1].payType).toBe('monthly');
+    expect(d.employees[1].dailyWage).toBe(0);
+  });
+});

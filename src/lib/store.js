@@ -36,6 +36,8 @@ export function sanitize(raw) {
     endDate: optDate(e.endDate),
     createdAt: Number(e.createdAt) || 0,
     salary: num(e.salary),
+    payType: e.payType === 'daily' ? 'daily' : 'monthly',
+    dailyWage: e.payType === 'daily' ? num(e.dailyWage) : 0,
     active: e.active !== false,
   }));
   if (employees.some((e) => !e.name)) throw new Error('invalid');
