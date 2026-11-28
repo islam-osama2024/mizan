@@ -1,8 +1,6 @@
 name: Bootstrap (unpack source bundle)
 on:
-  push:
-    paths:
-      - bundle.tgz
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
