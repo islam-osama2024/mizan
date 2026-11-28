@@ -10,6 +10,7 @@ import { Home, EmployeeDetail, Team } from './components/Views.jsx';
 import { AdvanceSheet, EmployeeSheet } from './components/Sheets.jsx';
 import Settings from './components/Settings.jsx';
 import AuthScreen from './components/Auth.jsx';
+import Report from './components/Report.jsx';
 import LockScreen from './components/Lock.jsx';
 import { lockEnabled, isUnlocked, relock } from './lib/lock.js';
 import * as cloud from './lib/cloud.js';
@@ -19,6 +20,7 @@ const parseHash = () => {
   const h = (location.hash || '#/').slice(1);
   const m = h.match(/^\/e\/(.+)$/);
   if (m) return { name: 'emp', id: decodeURIComponent(m[1]) };
+  if (h === '/report') return { name: 'report' };
   if (h === '/team') return { name: 'team' };
   if (h === '/settings') return { name: 'settings' };
   return { name: 'home' };
@@ -193,6 +195,7 @@ export default function App() {
         {!locked && needAuth && (cloudState.phase === 'loading' ? <div className="splash" role="status" aria-busy="true"><i /></div> : <AuthScreen />)}
         {!locked && !needAuth && route.name === 'home' && <Home />}
         {!locked && !needAuth && route.name === 'emp' && <EmployeeDetail id={route.id} />}
+        {!locked && !needAuth && route.name === 'report' && <Report />}
         {!locked && !needAuth && route.name === 'team' && <Team />}
         {!locked && !needAuth && route.name === 'settings' && <Settings />}
         </div>
@@ -205,7 +208,7 @@ export default function App() {
       )}
 
       <nav className="tabbar" aria-label="Main">
-        {[['home', t.home, '/'], ['team', t.team, '/team'], ['settings', t.settings, '/settings']].map(([k, label, path]) => (
+        {[['home', t.home, '/'], ['report', t.report, '/report'], ['team', t.team, '/team'], ['settings', t.settings, '/settings']].map(([k, label, path]) => (
           <a key={k} href={`#${path}`} aria-current={tab === k ? 'page' : undefined} className={tab === k ? 'on' : ''}>
             <Icon name={k} /> <span>{label}</span>
           </a>

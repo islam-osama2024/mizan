@@ -1,6 +1,8 @@
 import { useMemo, useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, Chevron, Logo, CountUp, Field } from './ui.jsx';
 import { useApp } from '../context.js';
+import { renderPayslip, sharePayslip } from '../lib/payslip.js';
 import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked, parseAmount } from '../lib/calc.js';
 
 const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('');
@@ -206,7 +208,7 @@ function Adjustments({ emp, m }) {
 }
 
 export function EmployeeDetail({ id }) {
-  const { t, data, month, fmt, go, dispatch, toast, confirm, openAdvance, openEmployee } = useApp();
+  const { t, lang, config, data, month, fmt, go, dispatch, toast, confirm, openAdvance, openEmployee } = useApp();
   const emp = data.employees.find((e) => e.id === id);
   if (!emp) return <section className="empty"><p>—</p><button className="btn ghost" onClick={() => go('/')}>{t.back}</button></section>;
   const m = employeeMonth(emp, data.advances, data.payouts, month, todayISO(), data.extras);
@@ -230,6 +232,13 @@ export function EmployeeDetail({ id }) {
   const hist = [0, 1, 2, 3, 4, 5].map((i) => addMonths(month, -i)).map((mm) => ({ mm, r: employeeMonth(emp, data.advances, data.payouts, mm, todayISO(), data.extras) })).filter((h) => h.r.advancesTotal > 0 || h.r.paid || h.mm === month);
 
   const worked = m.salary - m.advancesTotal;
+  const [slip, setSlip] = useState(null);
+  const openSlip = async () => {
+    setSlip({ busy: true });
+    const blob = await renderPayslip({ m, month, lang, t, fmt, config, emp });
+    setSlip({ blob, url: URL.createObjectURL(blob) });
+  };
+  const closeSlip = () => { if (slip?.url) URL.revokeObjectURL(slip.url); setSlip(null); };
   return (
     <>
       <div className="detail-top">
@@ -267,6 +276,20 @@ export function EmployeeDetail({ id }) {
           <button className="btn gold wide" onClick={pay}><Icon name="check" size={18} /> {t.markPaid} · {fmt.money(m.remaining)}</button>
         )}
       </section>
+      <button className="btn ghost wide ps-btn" onClick={openSlip}><Icon name="share" size={18} /> {t.payslipBtn}</button>
+      {slip && createPortal(
+        <div className="ps-modal" role="dialog" aria-modal="true" aria-label={t.payslip} onClick={(e) => e.target === e.currentTarget && closeSlip()}>
+          <div className="ps-card">
+            {slip.busy ? <p className="muted pad">{t.payslipBusy}</p> : <img src={slip.url} alt={t.payslip} />}
+            {slip.blob && (
+              <div className="ps-actions">
+                <button className="btn gold" onClick={async () => { const r = await sharePayslip(slip.blob, `${emp.name}-${month}`); if (r === 'downloaded') toast(t.payslipSave); }}><Icon name="share" size={18} /> {t.payslipShare}</button>
+                <button className="btn ghost" onClick={closeSlip}>{t.close}</button>
+              </div>
+            )}
+            <p className="muted ps-note">{t.payslipNote}</p>
+          </div>
+        </div>, document.body)}
 
       </div><div className="col-b">
       <div className="section-head">
