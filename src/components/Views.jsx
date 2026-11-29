@@ -235,7 +235,7 @@ function Adjustments({ emp, m }) {
           </Field>
         )}
         {!m.dated && (
-          <Field label={t.absentDays} hint={t.daysWorkedHint(m.days)} id="x-absent">
+          <Field label={t.absentDays} id="x-absent">
             <input id="x-absent" inputMode="numeric" value={absent} disabled={m.paid} onChange={(e) => setAbsent(e.target.value)} onBlur={commit} placeholder="0" />
           </Field>
         )}

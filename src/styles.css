@@ -437,3 +437,5 @@ input[type='date']::-webkit-date-and-time-value { text-align: start; margin: 0; 
 .two { align-items: start; }
 .two > * { min-width: 0; }
 .date-note { margin: -4px 4px 10px; }
+
+.adjust .two{align-items:end}
