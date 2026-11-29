@@ -38,6 +38,8 @@ export function sanitize(raw) {
     salary: num(e.salary),
     payType: e.payType === 'daily' ? 'daily' : 'monthly',
     dailyWage: e.payType === 'daily' ? num(e.dailyWage) : 0,
+    weekOff: Number.isInteger(Number(e.weekOff)) && e.weekOff !== null && e.weekOff !== '' && Number(e.weekOff) >= 0 && Number(e.weekOff) <= 6 ? Number(e.weekOff) : null,
+    attendance: e.attendance === 'mark' ? 'mark' : 'auto',
     active: e.active !== false,
   }));
   if (employees.some((e) => !e.name)) throw new Error('invalid');
@@ -68,6 +70,7 @@ export function sanitize(raw) {
       ...(p.leave !== undefined ? { leave: Math.round(num(p.leave)) } : {}),
     };
   });
+  const dateList = (v) => (Array.isArray(v) ? [...new Set(v.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort() : []);
   const seenX = new Set();
   const extras = (Array.isArray(raw.extras) ? raw.extras : []).map((x) => {
     if (!ids.has(x.empId)) throw new Error('invalid');
@@ -75,7 +78,7 @@ export function sanitize(raw) {
     const key = `${x.empId}_${m}`;
     if (seenX.has(key)) throw new Error('invalid');
     seenX.add(key);
-    return { id: key, empId: x.empId, month: m, absentDays: Math.round(num(x.absentDays ?? 0)), leaveDays: Math.round(num(x.leaveDays ?? 0)), bonus: num(x.bonus ?? 0) };
+    return { id: key, empId: x.empId, month: m, absentDays: Math.round(num(x.absentDays ?? 0)), leaveDays: Math.round(num(x.leaveDays ?? 0)), bonus: num(x.bonus ?? 0), absentDates: dateList(x.absentDates), presentDates: dateList(x.presentDates) };
   });
   return { version: SCHEMA_VERSION, employees, advances, payouts, extras };
 }
@@ -153,12 +156,12 @@ export function reducer(state, action) {
       return { ...state, payouts: [...state.payouts, { id: uid(), empId, month, salary, amount, paidAt: paidAt || todayISO(), ...(days !== undefined ? { days, absent, bonus, leave: leave ?? 0 } : {}) }] };
     }
     case 'extra/set': {
-      const { empId, month, absentDays = 0, leaveDays = 0, bonus = 0 } = action;
+      const { empId, month, absentDays = 0, leaveDays = 0, bonus = 0, absentDates = [], presentDates = [] } = action;
       if (payoutFor(state.payouts, empId, month)) return state; // closed month
       const id = `${empId}_${month}`;
       const rest = (state.extras || []).filter((x) => x.id !== id);
-      if (!absentDays && !leaveDays && !bonus) return { ...state, extras: rest };
-      return { ...state, extras: [...rest, { id, empId, month, absentDays, leaveDays, bonus }] };
+      if (!absentDays && !leaveDays && !bonus && !absentDates.length && !presentDates.length) return { ...state, extras: rest };
+      return { ...state, extras: [...rest, { id, empId, month, absentDays, leaveDays, bonus, absentDates, presentDates }] };
     }
     case 'payout/undo':
       return { ...state, payouts: state.payouts.filter((p) => !(p.empId === action.empId && p.month === action.month)) };

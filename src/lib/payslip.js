@@ -24,7 +24,12 @@ export async function renderPayslip({ m, month, lang, t, fmt, config, emp }) {
     if (m.absent > 0) rows.push([t.absentDays, `${fmt.num(m.absent)}`, 'minus']);
     if (m.leave > 0) rows.push([t.leaveDays, `${fmt.num(m.leave)}`]);
     rows.push([t.salary, fmt.money(m.base)]);
-  } else rows.push([t.salary, fmt.money(m.base)]);
+  } else {
+    rows.push([t.salary, fmt.money(m.emp.salary)]);
+    rows.push([t.daysWorked, fmt.num(m.paidDays)]);
+    if (m.absent > 0) { rows.push([t.absentDays, fmt.num(m.absent)]); rows.push([`${t.absentDays} (\u00F7 30)`, `\u2212 ${fmt.money(m.deduction)}`, 'minus']); }
+    if (m.leave > 0) rows.push([t.leaveDays, fmt.num(m.leave)]);
+  }
   if (m.bonus > 0) rows.push([t.bonus, `+ ${fmt.money(m.bonus)}`, 'plus']);
   m.advances.forEach((a) => rows.push([`${t.advance} · ${fmt.date(a.date)}`, `\u2212 ${fmt.money(a.amount)}`, 'minus']));
   if (m.advances.length === 0) rows.push([t.advances, fmt.money(0)]);

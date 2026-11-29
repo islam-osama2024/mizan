@@ -55,12 +55,19 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const advancesTotal = money(list.reduce((s, a) => s + a.amount, 0));
   const daily = emp.payType === 'daily';
   const ex = extras.find((x) => x.empId === emp.id && x.month === month);
-  const days = daily ? monthDaysWorked(emp, month, today) : null;
-  const absent = daily ? Math.min(payout?.absent ?? ex?.absentDays ?? 0, days) : 0;
-  const leave = Math.min(payout?.leave ?? ex?.leaveDays ?? 0, Math.max(0, (days ?? 0) - absent));
-  const paidDays = daily ? Math.max(0, days - absent) : null;
+  const days = daily || emp.startDate ? monthDaysWorked(emp, month, today) : monthDaysFromFirst(month, today);
+  const dates = countedDates(emp, month, days);
+  const off = dates.filter((d) => isWeekOff(emp, d));
+  const markMode = emp.attendance === 'mark';
+  const absentList = dates.filter((d) => !isWeekOff(emp, d) && (markMode ? !(ex?.presentDates || []).includes(d) : (ex?.absentDates || []).includes(d)));
+  const dated = markMode || (ex?.absentDates || []).length > 0;
+  const calcAbsent = markMode ? absentList.length : (ex?.absentDays ?? 0) + absentList.length;
+  const absent = Math.min(payout?.absent ?? calcAbsent, days);
+  const leave = Math.min(payout?.leave ?? ex?.leaveDays ?? 0, Math.max(0, days - absent));
+  const paidDays = Math.max(0, days - absent);
+  const deduction = daily ? 0 : Math.min(emp.salary, money(((Number(emp.salary) || 0) / 30) * absent));
   const bonus = money(payout?.bonus ?? ex?.bonus ?? 0);
-  const base = daily ? money((Number(emp.dailyWage) || 0) * paidDays) : emp.salary;
+  const base = daily ? money((Number(emp.dailyWage) || 0) * paidDays) : money(emp.salary - deduction);
   const salary = payout ? payout.salary : money(base + bonus);
   const remaining = payout ? payout.amount : money(Math.max(0, salary - advancesTotal));
   const overdrawn = money(Math.max(0, advancesTotal - salary));
@@ -70,6 +77,11 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
     daily,
     days,
     absent,
+    dates,
+    offCount: off.length,
+    absentList,
+    dated,
+    deduction,
     leave,
     paidDays,
     base,
@@ -143,6 +155,29 @@ const nextMonthStart = (month) => addMonths(month, 1) + '-01';
  * [start, end) with the month (start day counts, end day does not).
  * With no end date it counts up to today. No start date means 0.
  */
+/** Monthly staff: calendar days counted from the 1st (up to today for the current month). Salary day = salary / 30. */
+export function monthDaysFromFirst(month, today) {
+  const [y, m] = month.split('-').map(Number);
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cur = monthOf(today);
+  if (month < cur) return total;
+  if (month > cur) return 0;
+  return Math.min(total, Number(today.slice(8, 10)));
+}
+
+const isoOf = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+export const weekdayOf = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
+export const isWeekOff = (emp, iso) => emp.weekOff !== null && emp.weekOff !== undefined && emp.weekOff !== '' && weekdayOf(iso) === Number(emp.weekOff);
+/** The dates that count as working days this month (same range as the days count). */
+export function countedDates(emp, month, days) {
+  if (!days) return [];
+  const monthStart = month + '-01';
+  const from = emp.startDate && emp.startDate > monthStart ? emp.startDate : monthStart;
+  const out = [];
+  for (let i = 0; i < days; i++) out.push(isoOf(dayNum(from) + i));
+  return out;
+}
+
 export function monthDaysWorked(emp, month, today) {
   if (!emp.startDate) return 0;
   const monthStart = month + '-01';

@@ -67,6 +67,8 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
   const [payType, setPayType] = useState(existing?.payType || 'monthly');
   const [dailyWage, setDailyWage] = useState(existing?.dailyWage ? String(existing.dailyWage) : '');
   const [salary, setSalary] = useState(existing ? String(existing.salary) : '');
+  const [weekOff, setWeekOff] = useState(existing?.weekOff ?? '');
+  const [attendance, setAttendance] = useState(existing?.attendance || 'auto');
   const [address, setAddress] = useState(existing?.address || '');
   const [nid, setNid] = useState(existing?.nationalId || '');
   const [startDate, setStartDate] = useState(existing?.startDate || '');
@@ -87,7 +89,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
     if (!validNationalId(nidDigits)) er.nid = t.errNationalId;
     setErrs(er);
     if (Object.keys(er).length) return;
-    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: payType === 'monthly' ? s : 0, payType, dailyWage: payType === 'daily' ? dw : 0, startDate, endDate, active } });
+    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: payType === 'monthly' ? s : 0, payType, dailyWage: payType === 'daily' ? dw : 0, startDate, endDate, active, weekOff: weekOff === '' ? null : Number(weekOff), attendance } });
     toast(t.empSaved);
     onClose();
   };
@@ -132,12 +134,23 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
           <input id="e-addr" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />
         </Field>
         <div className="two">
-          <Field label={t.startDate} hint={payType === 'daily' ? '' : t.optional} error={errs.start} id="e-start">
+          <Field label={t.startDate} error={errs.start} id="e-start">
             <input id="e-start" type="date" dir="ltr" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
-          <Field label={t.endDate} hint={t.endDateHint} error={errs.end} id="e-end">
+          <Field label={t.endDate} error={errs.end} id="e-end">
             <input id="e-end" type="date" dir="ltr" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
+        </div>
+        <p className="muted small date-note">{t.endDateHint}</p>
+        <Field label={t.weekOff} hint={t.optional} id="e-woff">
+          <select id="e-woff" value={weekOff} onChange={(e) => setWeekOff(e.target.value)}>
+            <option value="">{t.noWeekOff}</option>
+            {[6, 0, 1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>{t.weekdays[d]}</option>)}
+          </select>
+        </Field>
+        <div className="seg paytype" role="group" aria-label={t.attendance}>
+          <button type="button" aria-pressed={attendance === 'auto'} onClick={() => setAttendance('auto')}>{t.attModeAuto}</button>
+          <button type="button" aria-pressed={attendance === 'mark'} onClick={() => setAttendance('mark')}>{t.attModeMark}</button>
         </div>
         <Field label={t.nationalId} hint={`${t.nationalIdHint}, ${t.optional}`} error={errs.nid} id="e-nid">
           <input id="e-nid" inputMode="numeric" autoComplete="off" maxLength={20} dir="ltr" className="mono" value={nid} onChange={(e) => setNid(e.target.value)} />

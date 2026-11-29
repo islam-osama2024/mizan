@@ -174,9 +174,9 @@ describe('absence and incentive', () => {
     expect(m.salary).toBe(2300);
     expect(m.remaining).toBe(1800);
   });
-  it('absence is ignored for monthly employees', () => {
+  it('monthly employees lose salary/30 per absent day', () => {
     const m = employeeMonth(emp('m', 2000), [], [], '2026-11', '2026-11-28', [x('m', 3, 0)]);
-    expect(m.salary).toBe(2000);
+    expect(m.salary).toBe(1800);
   });
   it('a paid month stays frozen even if extras change', () => {
     const p = [{ id: 'p', empId: 'd', month: '2026-11', salary: 950, amount: 950, paidAt: '2026-11-30', days: 10, absent: 2, bonus: 150 }];
@@ -198,5 +198,60 @@ describe('leave days', () => {
   it('leave plus absence cannot exceed days worked', () => {
     const m = employeeMonth(d, [], [], '2026-11', '2026-12-01', [{ id: 'x', empId: 'd', month: '2026-11', absentDays: 8, leaveDays: 9, bonus: 0 }]);
     expect(m.leave).toBe(2);
+  });
+});
+
+describe('monthly absence', () => {
+  const e = { id: 'm', name: 'm', salary: 3000, payType: 'monthly', active: true };
+  it('deducts salary/30 per absent day', () => {
+    const m = employeeMonth(e, [], [], '2026-11', '2026-11-28', [{ id: 'x', empId: 'm', month: '2026-11', absentDays: 2, leaveDays: 0, bonus: 0 }]);
+    expect(m.days).toBe(28); expect(m.paidDays).toBe(26); expect(m.deduction).toBe(200); expect(m.salary).toBe(2800);
+  });
+  it('then advances come off the reduced salary (3000-200-300=2500)', () => {
+    const m = employeeMonth(e, [{ id: 'a', empId: 'm', date: '2026-11-05', amount: 300, createdAt: 1 }], [], '2026-11', '2026-11-28', [{ id: 'x', empId: 'm', month: '2026-11', absentDays: 2, leaveDays: 0, bonus: 0 }]);
+    expect(m.remaining).toBe(2500);
+  });
+  it('past month counts all calendar days; no absence changes nothing', () => {
+    const m = employeeMonth(e, [], [], '2026-10', '2026-11-28', []);
+    expect(m.days).toBe(31); expect(m.salary).toBe(3000);
+  });
+});
+
+describe('monthly mid-month starter', () => {
+  const e = { id: 'm', name: 'm', salary: 3500, payType: 'monthly', active: true, startDate: '2026-11-20' };
+  const ex = [{ id: 'x', empId: 'm', month: '2026-11', absentDays: 2, leaveDays: 0, bonus: 0 }];
+  it('counts from the start date and deducts salary/30 per absent day', () => {
+    const m = employeeMonth(e, [], [], '2026-11', '2026-11-29', ex);
+    expect(m.days).toBe(9); expect(m.paidDays).toBe(7); expect(m.deduction).toBeCloseTo(233.33, 2); expect(m.salary).toBeCloseTo(3266.67, 2);
+  });
+  it('caps absence at days counted', () => {
+    const m = employeeMonth(e, [], [], '2026-11', '2026-11-29', [{ ...ex[0], absentDays: 50 }]);
+    expect(m.absent).toBe(9);
+  });
+});
+
+describe('attendance', () => {
+  // Nov 2026: 1st is Sunday, Fridays are 6, 13, 20, 27.
+  const base = { id: 'a', name: 'a', salary: 3000, payType: 'monthly', active: true, startDate: '2026-11-01', weekOff: 5 };
+  const ex = (o) => [{ id: 'x', empId: 'a', month: '2026-11', absentDays: 0, leaveDays: 0, bonus: 0, absentDates: [], presentDates: [], ...o }];
+  it('weekly off day marked absent is not deducted; other absent days are (3000/30 x 2 = 200)', () => {
+    const m = employeeMonth(base, [], [], '2026-11', '2026-11-29', ex({ absentDates: ['2026-11-06', '2026-11-11', '2026-11-14'] }));
+    expect(m.days).toBe(28); expect(m.absent).toBe(2); expect(m.deduction).toBe(200); expect(m.salary).toBe(2800); expect(m.offCount).toBe(4);
+  });
+  it('mark mode: unmarked days are absent, weekly off is free', () => {
+    const e = { ...base, attendance: 'mark' };
+    const present = [];
+    for (let d = 1; d <= 28; d++) present.push(`2026-11-${String(d).padStart(2, '0')}`);
+    const m = employeeMonth(e, [], [], '2026-11', '2026-11-29', ex({ presentDates: present.filter((d) => d !== '2026-11-10' && d !== '2026-11-11') }));
+    expect(m.absent).toBe(2); expect(m.salary).toBe(2800);
+  });
+  it('mark mode with nothing marked: all non-off days absent', () => {
+    const m = employeeMonth({ ...base, attendance: 'mark' }, [], [], '2026-11', '2026-11-29', []);
+    expect(m.absent).toBe(24);
+  });
+  it('daily employee: wage x (days - absent)', () => {
+    const d = { id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 100, startDate: '2026-11-01', weekOff: 5, active: true };
+    const m = employeeMonth(d, [], [], '2026-11', '2026-11-11', ex({ empId: 'd', absentDates: ['2026-11-03', '2026-11-06'] }));
+    expect(m.days).toBe(10); expect(m.absent).toBe(1); expect(m.salary).toBe(900);
   });
 });

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon, Chevron, Logo, CountUp, Field } from './ui.jsx';
 import { useApp } from '../context.js';
 import { renderPayslip, sharePayslip } from '../lib/payslip.js';
-import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked, parseAmount } from '../lib/calc.js';
+import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked, parseAmount, isWeekOff } from '../lib/calc.js';
 
 const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('');
 
@@ -104,6 +104,7 @@ export function Home() {
                 <span className="emp-line">
                   <span>{t.advances} {fmt.money(r.advancesTotal)}</span>
                   <span>{t.salary} {fmt.money(r.salary)}</span>
+                  <span className="emp-days">{t.workedShort(fmt.num(r.paidDays), fmt.num(r.absent))}</span>
                 </span>
               </span>
               <span className="emp-rest">
@@ -171,6 +172,46 @@ function Profile({ emp }) {
   );
 }
 
+function Attendance({ emp, m }) {
+  const { t, month, dispatch, data, lang } = useApp();
+  const ex = (data.extras || []).find((x) => x.empId === emp.id && x.month === month);
+  const mark = emp.attendance === 'mark';
+  const key = mark ? 'presentDates' : 'absentDates';
+  const marked = new Set(ex?.[key] || []);
+  const counted = new Set(m.dates);
+  const [y, mo] = month.split('-').map(Number);
+  const total = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const lead = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay();
+  const wd = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en', { weekday: 'narrow', timeZone: 'UTC' });
+  const heads = [0, 1, 2, 3, 4, 5, 6].map((i) => wd.format(new Date(Date.UTC(2026, 0, 4 + i))));
+  const absentSet = new Set(m.absentList);
+  const toggle = (iso) => {
+    const next = new Set(marked);
+    if (next.has(iso)) next.delete(iso); else next.add(iso);
+    dispatch({ type: 'extra/set', empId: emp.id, month, absentDays: ex?.absentDays || 0, leaveDays: ex?.leaveDays || 0, bonus: ex?.bonus || 0, absentDates: mark ? ex?.absentDates || [] : [...next], presentDates: mark ? [...next] : ex?.presentDates || [] });
+  };
+  if (m.dates.length === 0) return null;
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(<i key={'b' + i} />);
+  for (let d = 1; d <= total; d++) {
+    const iso = `${month}-${String(d).padStart(2, '0')}`;
+    const isCounted = counted.has(iso);
+    const off = isCounted && isWeekOff(emp, iso);
+    const cls = !isCounted ? 'na' : off ? 'off' : absentSet.has(iso) ? 'abs' : 'ok';
+    cells.push(<button key={iso} type="button" className={`cal-d ${cls}`} disabled={!isCounted || off || m.paid} onClick={() => toggle(iso)} aria-label={`${iso} ${cls}`}>{d}</button>);
+  }
+  return (
+    <section className="adjust cal" aria-label={t.attendance}>
+      <h3>{t.attendance}</h3>
+      <p className="muted small">{mark ? t.attMarkHint : t.attAutoHint}</p>
+      <div className="cal-grid">{heads.map((h, i) => <b key={'h' + i}>{h}</b>)}{cells}</div>
+      <div className="cal-legend"><span><i className="ok" /> {t.attPresent}</span><span><i className="abs" /> {t.attAbsent}</span>{emp.weekOff !== null && emp.weekOff !== undefined && <span><i className="off" /> {t.attOff}</span>}</div>
+      <p className="hint-line">{t.attSummary(fmt0(m.paidDays), fmt0(m.absent), fmt0(m.offCount))}</p>
+    </section>
+  );
+}
+const fmt0 = (n) => String(n);
+
 function Adjustments({ emp, m }) {
   const { t, month, dispatch } = useApp();
   const { data } = useApp();
@@ -183,17 +224,17 @@ function Adjustments({ emp, m }) {
     const a = Math.min(Math.round(parseAmount(absent)) || 0, m.days ?? 0);
     const l = Math.min(Math.round(parseAmount(leave)) || 0, Math.max(0, (m.days ?? 0) - a));
     const b = parseAmount(bonus) || 0;
-    dispatch({ type: 'extra/set', empId: emp.id, month, absentDays: m.daily ? a : 0, leaveDays: m.daily ? l : 0, bonus: b });
+    dispatch({ type: 'extra/set', empId: emp.id, month, absentDays: m.dated ? 0 : a, leaveDays: l, bonus: b, absentDates: ex?.absentDates || [], presentDates: ex?.presentDates || [] });
   };
   return (
     <section className="adjust" aria-label={t.adjustments}>
-      <div className={m.daily ? 'two' : ''}>
-        {m.daily && (
+      <div className="two">
+        {(
           <Field label={t.leaveDays} hint={t.leaveHint} id="x-leave">
             <input id="x-leave" inputMode="numeric" value={leave} disabled={m.paid} onChange={(e) => setLeave(e.target.value)} onBlur={commit} placeholder="0" />
           </Field>
         )}
-        {m.daily && (
+        {!m.dated && (
           <Field label={t.absentDays} hint={t.daysWorkedHint(m.days)} id="x-absent">
             <input id="x-absent" inputMode="numeric" value={absent} disabled={m.paid} onChange={(e) => setAbsent(e.target.value)} onBlur={commit} placeholder="0" />
           </Field>
@@ -254,10 +295,13 @@ export function EmployeeDetail({ id }) {
       <Profile emp={emp} />
       <MonthBar />
       <Adjustments emp={emp} m={m} />
+      <Attendance emp={emp} m={m} />
 
       <section className="calc" aria-label={t.remaining}>
-        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && <small> ({m.absent > 0 ? t.daysAbsent(fmt.num(m.days), fmt.num(m.absent), fmt.num(m.paidDays)) + ' ' : ''}{t.daysTimes(fmt.num(m.paidDays), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.base)}</b></div>
-        {m.daily && m.leave > 0 && <p className="hint-line">{t.leaveLine(fmt.num(m.leave))}</p>}
+        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && <small> ({m.absent > 0 ? t.daysAbsent(fmt.num(m.days), fmt.num(m.absent), fmt.num(m.paidDays)) + ' ' : ''}{t.daysTimes(fmt.num(m.paidDays), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.daily ? m.base : m.emp.salary)}</b></div>
+        {!m.daily && m.absent > 0 && <div className="calc-row minus"><span>{t.absentDays} <small>({fmt.money(m.emp.salary)} ÷ 30 × {fmt.num(m.absent)})</small></span><b>− {fmt.money(m.deduction)}</b></div>}
+        <p className="hint-line">{t.workedLine(fmt.num(m.paidDays), fmt.num(m.absent), fmt.num(m.days))}</p>
+        {m.leave > 0 && <p className="hint-line">{t.leaveLine(fmt.num(m.leave))}</p>}
         {m.bonus > 0 && <div className="calc-row plus"><span>{t.bonus}</span><b>+ {fmt.money(m.bonus)}</b></div>}
         <div className="calc-row minus"><span>{t.advances} <small>({t.advancesCount(m.advances.length)})</small></span><b>− {fmt.money(m.advancesTotal)}</b></div>
         <div className={`calc-total ${m.paid ? 'done' : ''}`}>
