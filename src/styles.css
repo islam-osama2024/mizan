@@ -72,23 +72,27 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px calc(var(--tab-h) + 
 .hero-hint { font-size: 0.8rem; opacity: 0.8; }
 .hero-amount { font-size: clamp(2.1rem, 9.5vw, 3rem); font-weight: 800; letter-spacing: -0.5px; margin: 6px 0 14px; font-variant-numeric: tabular-nums; }
 .hero-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; position: relative; z-index: 1; }
-.hero-split div { background: rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
+.hero-split div { background: rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 9px 11px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .hero-split span { font-size: 0.75rem; opacity: 0.85; }
-.hero-split b { font-size: 0.95rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hero-split b { font-size: 1rem; letter-spacing: -0.2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .hero-split .gold { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 4px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 11px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; transition: transform 0.18s ease; }
 .stat-label { font-size: 0.75rem; color: var(--muted); line-height: 1.25; }
-.stat-value { font-weight: 800; font-size: 0.98rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-value { font-weight: 800; font-size: 1.02rem; letter-spacing: -0.2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat.good .stat-value { color: var(--good); }
 
-.section-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 2px 10px; gap: 10px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 22px 2px 12px; gap: 10px; }
+.section-head h2 { letter-spacing: -0.2px; }
 .big-head { margin-top: 6px; }
 
 /* Cards */
-.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.emp-card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cards li { animation: card-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
+.emp-card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 15px; box-shadow: var(--shadow); transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+@media (hover: hover) { .emp-card:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(14, 40, 26, 0.07), 0 12px 26px rgba(14, 40, 26, 0.1); border-color: color-mix(in srgb, var(--primary) 25%, var(--line)); } }
 .emp-card:active { transform: scale(0.99); }
 .emp-card.plain { padding: 6px 8px 6px 12px; padding-inline: 6px 8px; }
 .emp-hit { flex: 1; display: flex; align-items: center; gap: 12px; background: none; border: 0; text-align: start; padding: 6px; min-width: 0; }
@@ -131,6 +135,10 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px calc(var(--tab-h) + 
 .tabbar a.on { color: var(--primary); }
 :root[data-theme='dark'] .tabbar a.on { color: var(--accent); }
 .tabbar a.on::before { content: ''; position: absolute; top: 0; width: 34px; height: 3px; border-radius: 0 0 4px 4px; background: var(--accent); }
+.tabbar a { transition: color 0.18s ease; }
+.tabbar a::after { content: ''; position: absolute; top: 10px; width: 46px; height: 30px; border-radius: 12px; background: transparent; transition: background 0.2s ease; pointer-events: none; }
+.tabbar a.on::after { background: color-mix(in srgb, var(--primary) 11%, transparent); }
+:root[data-theme='dark'] .tabbar a.on::after { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 
 /* Detail */
 .detail-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
