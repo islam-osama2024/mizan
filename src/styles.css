@@ -228,12 +228,13 @@ input:focus, select:focus { outline: 3px solid color-mix(in srgb, var(--accent) 
 }
 @media (max-width: 360px) { .stats, .hero-split { grid-template-columns: 1fr 1fr; } .stats > *:nth-child(3), .hero-split > *:nth-child(3) { grid-column: 1 / -1; } .emp-rest { min-width: 72px; }
   .emp-line { column-gap: 10px; font-size: 0.7rem; }
-  .emp-card.plain .emp-hit { grid-template-columns: auto minmax(0, 1fr) 60px; gap: 8px; }
+  main { padding-inline: 12px; }
+  .emp-card.plain .emp-hit { grid-template-columns: auto minmax(0, 1fr) 70px; gap: 8px; }
   .emp-card.plain .emp-rest { min-width: 0; }
   .emp-card.plain .emp-name { font-size: 0.95rem; }
-  .emp-card.plain .emp-rest b { font-size: 0.92rem; }
-  .emp-card.plain .avatar { width: 40px; height: 40px; border-radius: 14px; font-size: 0.9rem; }
-  .emp-card.plain .icon-btn { width: 40px; height: 40px; border-radius: 12px; } }
+  .emp-card.plain .emp-rest b { font-size: 0.82rem; letter-spacing: -0.2px; }
+  .emp-card.plain .avatar { width: 38px; height: 38px; border-radius: 13px; font-size: 0.86rem; }
+  .emp-card.plain .icon-btn { width: 38px; height: 38px; border-radius: 12px; } }
 
 /* ---- additions: profile, sync, auth, theme button ---- */
 .mono { font-variant-numeric: tabular-nums; letter-spacing: 1px; }
