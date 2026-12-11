@@ -21,7 +21,6 @@ export function AdvanceSheet({ empId, onClose }) {
     if (!(n > 0)) er.amount = t.errAmount;
     if (!date) er.date = t.errDate;
     if (!er.emp && date && payoutFor(data.payouts, emp, monthOf(date))) er.date = t.monthLocked;
-    if (endDate && startDate && endDate < startDate) er.end = t.errEndDate;
     setErrs(er);
     if (Object.keys(er).length) return;
     dispatch({ type: 'advance/add', advance: { id: uid(), empId: emp, date, amount: n, note: note.trim() } });
@@ -44,7 +43,8 @@ export function AdvanceSheet({ empId, onClose }) {
           <input id="f-amount" className="big-input" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" data-autofocus={empId ? true : undefined} />
         </Field>
         <Field label={t.date} error={errs.date} id="f-date">
-          <input id="f-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input id="f-date" type="date" dir="ltr" value={date} onChange={(e) => setDate(e.target.value)} />
+          {date && <p className="hint-line">{`${fmt.weekday(date)} ${fmt.dateFull(date)}`}</p>}
         </Field>
         <Field label={t.note} hint={t.optional} id="f-note">
           <input id="f-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
