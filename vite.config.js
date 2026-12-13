@@ -17,7 +17,7 @@ function brandPlugin() {
       return html
         .replaceAll('%BASE%', base)
         .replace('%APP_TITLE%', `${config.appName[lang]} · ${config.businessName[lang]}`)
-        .replace('%APP_DESCRIPTION%', `${config.appName.en} - ${config.tagline.en} - ${config.businessName.en}`);
+        .replace('%APP_DESCRIPTION%', 'برنامج ميزان لرواتب وسلف وحضور الموظفين: حساب المرتبات والسلف والغياب آليًا، تقارير شهرية وكشف راتب لكل موظف، عربي وإنجليزي، يشتغل على الموبايل والكمبيوتر.');
     },
     generateBundle(_, bundle) {
       const manifest = {
