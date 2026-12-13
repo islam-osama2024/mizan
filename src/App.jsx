@@ -175,6 +175,7 @@ export default function App() {
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>{t.skip}</a>
       <Splash config={config} lang={lang} />
       <header className="appbar">
+        <h1 style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{config.appName[lang]} - {config.tagline[lang]}</h1>
         <div className="brand">
           <span className="brand-logo" aria-hidden="true">{logo}</span>
           <span className="brand-text"><Wordmark config={config} /><small>{config.businessName[lang]} · {config.tagline[lang]}</small></span>
