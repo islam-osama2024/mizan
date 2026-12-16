@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Sheet, Field, Icon } from './ui.jsx';
 import { useApp } from '../context.js';
 import { parseAmount, todayISO, monthOf, payoutFor, uid, normalizeDigits, validNationalId } from '../lib/calc.js';
@@ -11,10 +11,13 @@ export function AdvanceSheet({ empId, onClose }) {
   const defaultDate = monthOf(todayISO()) === month ? todayISO() : `${month}-01`;
   const [date, setDate] = useState(defaultDate);
   const [note, setNote] = useState('');
+  const [installments, setInstallments] = useState('1');
+  const submitted = useRef(false);
   const [errs, setErrs] = useState({});
 
   const submit = (e) => {
     e.preventDefault();
+    if (submitted.current) return;
     const er = {};
     const n = parseAmount(amount);
     if (!emp) er.emp = t.errEmployee;
@@ -23,7 +26,8 @@ export function AdvanceSheet({ empId, onClose }) {
     if (!er.emp && date && payoutFor(data.payouts, emp, monthOf(date))) er.date = t.monthLocked;
     setErrs(er);
     if (Object.keys(er).length) return;
-    dispatch({ type: 'advance/add', advance: { id: uid(), empId: emp, date, amount: n, note: note.trim() } });
+    submitted.current = true;
+    dispatch({ type: 'advance/add', advance: { id: uid(), empId: emp, date, amount: n, note: note.trim(), installments: Math.max(1, Math.min(24, parseInt(installments, 10) || 1)) } });
     toast(`${t.advAdded}: ${fmt.money(n)}`);
     onClose();
   };
@@ -46,6 +50,9 @@ export function AdvanceSheet({ empId, onClose }) {
           <input id="f-date" type="date" dir="ltr" value={date} onChange={(e) => setDate(e.target.value)} />
           {date && <p className="hint-line">{`${fmt.weekday(date)} ${fmt.dateFull(date)}`}</p>}
         </Field>
+        <Field label={t.installments} hint={t.installmentsHint} id="f-inst">
+          <input id="f-inst" type="number" min="1" max="24" inputMode="numeric" value={installments} onChange={(e) => setInstallments(e.target.value)} />
+        </Field>
         <Field label={t.note} hint={t.optional} id="f-note">
           <input id="f-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
@@ -59,7 +66,7 @@ export function AdvanceSheet({ empId, onClose }) {
 }
 
 export function EmployeeSheet({ empId, onClose, onDeleted }) {
-  const { t, data, dispatch, toast, confirm } = useApp();
+  const { t, data, dispatch, toast, confirm, month } = useApp();
   const existing = data.employees.find((e) => e.id === empId);
   const [name, setName] = useState(existing?.name || '');
   const [role, setRole] = useState(existing?.role || '');
@@ -75,6 +82,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
   const [endDate, setEndDate] = useState(existing?.endDate || '');
   const [active, setActive] = useState(existing ? existing.active : true);
   const [errs, setErrs] = useState({});
+  const [salaryFrom, setSalaryFrom] = useState(month);
 
   const submit = (e) => {
     e.preventDefault();
@@ -89,7 +97,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
     if (!validNationalId(nidDigits)) er.nid = t.errNationalId;
     setErrs(er);
     if (Object.keys(er).length) return;
-    dispatch({ type: 'employee/save', employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: payType === 'monthly' ? s : 0, payType, dailyWage: payType === 'daily' ? dw : 0, startDate, endDate, active, weekOff: weekOff === '' ? null : Number(weekOff), attendance } });
+    dispatch({ type: 'employee/save', salaryFromMonth: salaryFrom, employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: payType === 'monthly' ? s : 0, payType, dailyWage: payType === 'daily' ? dw : 0, startDate, endDate, active, weekOff: weekOff === '' ? null : Number(weekOff), attendance } });
     toast(t.empSaved);
     onClose();
   };
@@ -127,6 +135,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
             <input id="e-role" value={role} maxLength={80} onChange={(e) => setRole(e.target.value)} />
           </Field>
         </div>
+        {existing && <Field label={t.salaryFrom} id="e-salfrom"><input id="e-salfrom" type="month" dir="ltr" value={salaryFrom} onChange={(e) => setSalaryFrom(e.target.value)} /></Field>}
         <Field label={t.phone} hint={t.optional} id="e-phone">
           <input id="e-phone" type="tel" inputMode="tel" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} />
         </Field>

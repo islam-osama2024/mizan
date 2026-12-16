@@ -1,7 +1,7 @@
 // Persistence + reducer. Data stays on the device (localStorage) and can be
 // exported/imported as a JSON backup. Swap `load`/`save` for an API later.
 import config from '../../brand.config.js';
-import { money, uid, monthOf, payoutFor, todayISO } from './calc.js';
+import { money, uid, monthOf, payoutFor, todayISO, advanceMonths } from './calc.js';
 
 export const SCHEMA_VERSION = 1;
 export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [], extras: [] });
@@ -41,6 +41,7 @@ export function sanitize(raw) {
     weekOff: Number.isInteger(Number(e.weekOff)) && e.weekOff !== null && e.weekOff !== '' && Number(e.weekOff) >= 0 && Number(e.weekOff) <= 6 ? Number(e.weekOff) : null,
     attendance: e.attendance === 'mark' ? 'mark' : 'auto',
     active: e.active !== false,
+    salaryHistory: Array.isArray(e.salaryHistory) ? e.salaryHistory.filter((h) => h && /^\d{4}-\d{2}$/.test(h.fromMonth)).map((h) => ({ fromMonth: h.fromMonth, salary: num(h.salary ?? 0), dailyWage: num(h.dailyWage ?? 0), payType: h.payType === 'daily' ? 'daily' : 'monthly' })) : [],
   }));
   if (employees.some((e) => !e.name)) throw new Error('invalid');
   const ids = new Set(employees.map((e) => e.id));
@@ -52,6 +53,7 @@ export function sanitize(raw) {
       date: isoDate(a.date),
       amount: num(a.amount),
       note: str(a.note, 200),
+      installments: Math.max(1, Math.min(24, Math.round(Number(a.installments) || 1))),
       createdAt: Number(a.createdAt) || 0,
     };
   });
@@ -139,10 +141,16 @@ export function reducer(state, action) {
       return action.data;
     case 'employee/save': {
       const e = action.employee;
-      const exists = state.employees.some((x) => x.id === e.id);
+      const prev = state.employees.find((x) => x.id === e.id);
+      const fromMonth = action.salaryFromMonth || monthOf(todayISO());
+      const payChanged = prev && (Number(prev.salary) !== Number(e.salary) || Number(prev.dailyWage || 0) !== Number(e.dailyWage || 0) || prev.payType !== e.payType);
+      const salaryHistory = payChanged
+        ? [...(prev.salaryHistory?.length ? prev.salaryHistory : [{ fromMonth: '0000-01', salary: prev.salary, dailyWage: prev.dailyWage || 0, payType: prev.payType }]).filter((h) => h.fromMonth !== fromMonth), { fromMonth, salary: e.salary, dailyWage: e.dailyWage || 0, payType: e.payType }]
+        : (prev?.salaryHistory || e.salaryHistory || []);
+      const employee = { ...e, salaryHistory };
       return {
         ...state,
-        employees: exists ? state.employees.map((x) => (x.id === e.id ? { ...x, ...e } : x)) : [...state.employees, { active: true, createdAt: Date.now(), ...e }],
+        employees: prev ? state.employees.map((x) => (x.id === e.id ? { ...x, ...employee } : x)) : [...state.employees, { active: true, createdAt: Date.now(), ...employee }],
       };
     }
     case 'employee/remove': {
@@ -158,12 +166,13 @@ export function reducer(state, action) {
     case 'advance/add': {
       const a = action.advance;
       // A month that is already paid for this employee is closed.
-      if (payoutFor(state.payouts, a.empId, monthOf(a.date))) return state;
-      return { ...state, advances: [...state.advances, { createdAt: Date.now(), note: '', ...a }] };
+      if (state.advances.some((x) => x.id === a.id)) return state;
+      if (advanceMonths(a).some((m) => payoutFor(state.payouts, a.empId, m))) return state;
+      return { ...state, advances: [...state.advances, { createdAt: Date.now(), note: '', installments: 1, ...a }] };
     }
     case 'advance/remove': {
       const adv = state.advances.find((a) => a.id === action.id);
-      if (!adv || payoutFor(state.payouts, adv.empId, monthOf(adv.date))) return state;
+      if (!adv || advanceMonths(adv).some((m) => payoutFor(state.payouts, adv.empId, m))) return state;
       return { ...state, advances: state.advances.filter((a) => a.id !== action.id) };
     }
     case 'payout/add': {
