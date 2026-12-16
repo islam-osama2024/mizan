@@ -81,7 +81,11 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const pay0 = effectivePay(emp, month);
   const daily = pay0.payType === 'daily';
   const ex = extras.find((x) => x.empId === emp.id && x.month === month);
-  const days = daily || emp.startDate ? monthDaysWorked(emp, month, today) : monthDaysFromFirst(month, today);
+  const rawDays = daily || emp.startDate ? monthDaysWorked(emp, month, today) : monthDaysFromFirst(month, today);
+  // Monthly staff with an end date but no start date: counted days (and so
+  // the attendance dates) stop at the end date, otherwise absences after
+  // leaving would be deducted again from the already pro-rated salary.
+  const days = !daily && !emp.startDate && emp.endDate ? Math.min(rawDays, employmentDaysInMonth(emp, month)) : rawDays;
   const dates = countedDates(emp, month, days);
   const off = dates.filter((d) => isWeekOff(emp, d));
   const markMode = emp.attendance === 'mark';
@@ -94,11 +98,22 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const paidDays = Math.max(0, days - absent - (daily ? off.length : 0));
   const pay = pay0;
   const fullSalary = pay.salary;
-  const partial = !daily && ((emp.startDate && monthOf(emp.startDate) === month && emp.startDate !== month + '-01') || (emp.endDate && monthOf(emp.endDate) === month && emp.endDate < isoOf(dayNum(nextMonthStart(month)) - 1)));
-  const prorated = daily ? fullSalary : partial ? money(fullSalary * Math.min(30, days) / 30) : fullSalary;
+  // Monthly pay is bounded by the employment dates: a month entirely before
+  // the start or after the end earns nothing (not a phantom full salary),
+  // a partial month pro-rates by days/30, and a fully covered month --
+  // February included -- earns the full salary.
+  const overlap = employmentDaysInMonth(emp, month);
+  const monthLen = dayNum(nextMonthStart(month)) - dayNum(month + '-01');
+  const prorated = daily ? fullSalary : overlap === 0 ? 0 : overlap < monthLen ? money(fullSalary * Math.min(30, days, overlap) / 30) : fullSalary;
   const allWorkingAbsent = !daily && days > 0 && absent >= Math.max(1, days - off.length);
-  const deduction = daily ? 0 : allWorkingAbsent ? prorated : Math.min(prorated, money((fullSalary / 30) * absent));
   const bonus = money(payout?.bonus ?? ex?.bonus ?? 0);
+  // Paid month breakdown stays frozen with the payout snapshot: editing the
+  // employment dates afterwards must not rewrite the salary row next to the
+  // frozen amount paid. Legacy payouts without a stored breakdown derive it
+  // from the frozen salary so the rows still add up to what was paid.
+  const frozenDeduction = payout && !daily ? money(payout.deduction ?? (fullSalary / 30) * absent) : null;
+  const frozenProrated = payout && !daily ? money(payout.prorated ?? (payout.salary - bonus + frozenDeduction)) : null;
+  const deduction = daily ? 0 : payout ? frozenDeduction : allWorkingAbsent ? prorated : Math.min(prorated, money((fullSalary / 30) * absent));
   const base = daily ? money(pay.dailyWage * paidDays) : money(prorated - deduction);
   const salary = payout ? payout.salary : money(base + bonus);
   const carried = carryIn === null ? carryOver(emp, advances, payouts, month, today, extras) : carryIn;
@@ -115,7 +130,7 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
     absentList,
     dated,
     deduction,
-    prorated: daily ? null : prorated,
+    prorated: daily ? null : payout ? frozenProrated : prorated,
     leave,
     paidDays,
     base,

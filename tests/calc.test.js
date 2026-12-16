@@ -312,3 +312,46 @@ describe('pay type history', () => {
     expect(employeeMonth(e, [], [], '2026-11', '2026-11-29', []).salary).toBe(3000);
   });
 });
+
+describe('employment bounds (Codex PR #3 review)', () => {
+  const e = { id: 'b', name: 'b', salary: 3000, payType: 'monthly', active: true, startDate: '2026-01-01', endDate: '2026-11-25', weekOff: 5 };
+  it('month after leaving earns nothing, not a full salary', () => {
+    expect(employeeMonth(e, [], [], '2026-12', '2026-12-16', []).salary).toBe(0);
+  });
+  it('month before starting earns nothing', () => {
+    const f = { ...e, startDate: '2027-02-01', endDate: '' };
+    expect(employeeMonth(f, [], [], '2027-01', '2027-01-31', []).salary).toBe(0);
+  });
+  it('partial final month still pro-rates, full February pays in full', () => {
+    expect(employeeMonth(e, [], [], '2026-11', '2026-12-16', []).salary).toBe(2500);
+    expect(employeeMonth(e, [], [], '2026-02', '2026-03-01', []).salary).toBe(3000);
+  });
+  it('paid month breakdown stays frozen if dates are edited later', () => {
+    const payouts = [{ id: 'p', empId: 'b', month: '2026-11', salary: 2500, amount: 2500, paidAt: '2026-11-30', days: 25, absent: 0, bonus: 0, leave: 0, prorated: 2500, deduction: 0 }];
+    const edited = { ...e, endDate: '2026-10-31' };
+    const m = employeeMonth(edited, [], payouts, '2026-11', '2026-12-16', []);
+    expect(m.salary).toBe(2500);
+    expect(m.prorated).toBe(2500);
+    const legacy = employeeMonth(edited, [], [{ ...payouts[0], prorated: undefined, deduction: undefined }], '2026-11', '2026-12-16', []);
+    expect(legacy.prorated).toBe(2500);
+  });
+  it('end date without start date bounds attendance to the employment overlap', () => {
+    const noStart = { ...e, startDate: '' };
+    const after = [{ id: 'x', empId: 'b', month: '2026-11', absentDays: 0, leaveDays: 0, bonus: 0, absentDates: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'] }];
+    const m = employeeMonth(noStart, [], [], '2026-11', '2026-12-16', after);
+    expect(m.days).toBe(25);
+    expect(m.absent).toBe(0);
+    expect(m.salary).toBe(2500);
+    const before = [{ ...after[0], absentDates: ['2026-11-24', '2026-11-25'] }];
+    expect(employeeMonth(noStart, [], [], '2026-11', '2026-12-16', before).salary).toBe(2300);
+    const dec = employeeMonth(noStart, [], [], '2026-12', '2026-12-16', []);
+    expect(dec.days).toBe(0);
+    expect(dec.salary).toBe(0);
+  });
+  it('carried advance is exposed for the breakdown', () => {
+    const advs = [{ id: 'x', empId: 'b', date: '2026-10-05', amount: 3500, createdAt: 1 }];
+    const m = employeeMonth(e, advs, [], '2026-11', '2026-12-16', []);
+    expect(m.carryIn).toBe(500);
+    expect(m.remaining).toBe(2000);
+  });
+});
