@@ -83,18 +83,34 @@ export function sanitize(raw) {
   return { version: SCHEMA_VERSION, employees, advances, payouts, extras };
 }
 
+export const backupKey = () => config.storageKey + ':backup';
+
 export function load(storage = globalThis.localStorage) {
   try {
     const raw = storage.getItem(config.storageKey);
-    return raw ? sanitize(JSON.parse(raw)) : emptyData();
+    if (raw) return sanitize(JSON.parse(raw));
   } catch {
+    // Main copy is corrupt: fall through to the internal backup.
+    try {
+      const backup = storage.getItem(backupKey());
+      if (backup) return sanitize(JSON.parse(backup));
+    } catch { /* both corrupt */ }
     return emptyData();
   }
+  return emptyData();
 }
 
 export function save(data, storage = globalThis.localStorage) {
   try {
-    storage.setItem(config.storageKey, JSON.stringify(data));
+    const next = JSON.stringify(sanitize(data));
+    const current = storage.getItem(config.storageKey);
+    if (current && current !== next) {
+      try {
+        sanitize(JSON.parse(current));
+        storage.setItem(backupKey(), current);
+      } catch { /* current already corrupt; keep the older backup */ }
+    }
+    storage.setItem(config.storageKey, next);
     return true;
   } catch {
     return false;

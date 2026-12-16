@@ -23,7 +23,7 @@ export default function Settings() {
   const file = useRef(null);
 
   const exportJson = () => download(`${config.storageKey}-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
-  const exportCsv = () => download(`report-${month}.csv`, monthCsv(monthSummary(data.employees, data.advances, data.payouts, month), lang), 'text/csv;charset=utf-8');
+  const exportCsv = () => download(`report-${month}.csv`, monthCsv(monthSummary(data.employees, data.advances, data.payouts, month, todayISO(), data.extras), lang), 'text/csv;charset=utf-8');
 
   const onFile = async (e) => {
     const f = e.target.files?.[0];

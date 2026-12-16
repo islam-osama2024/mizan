@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reducer, sanitize, emptyData, load, save, demoData } from '../src/lib/store.js';
+import { reducer, sanitize, emptyData, load, save, demoData, backupKey } from '../src/lib/store.js';
 import { monthCsv } from '../src/lib/csv.js';
 import { monthSummary } from '../src/lib/calc.js';
 
@@ -114,5 +114,29 @@ describe('extras (absence and incentive)', () => {
     expect(sanitize(JSON.parse(JSON.stringify(s))).extras).toHaveLength(1);
     s = reducer(s, { type: 'employee/remove', id: 'a' });
     expect(s.extras).toHaveLength(0);
+  });
+});
+
+describe('internal backup and csv extras', () => {
+  it('keeps the previous good copy before overwriting and recovers from it', () => {
+    const st = memory();
+    const first = base();
+    save(first, st);
+    const second = base(); second.employees[0].name = 'Changed';
+    save(second, st);
+    expect(JSON.parse(st.getItem(backupKey())).employees[0].name).toBe('Ali');
+    st.setItem('mizan-hero-chicken-v1', '{corrupt');
+    expect(load(st).employees[0].name).toBe('Ali');
+  });
+  it('csv figures match the screen when extras are passed', () => {
+    const d = base(); d.employees[0].salary = 3000;
+    d.advances = [{ id: 'a', empId: 'a', date: '2026-11-05', amount: 300, createdAt: 1 }];
+    d.extras = [{ id: 'a_2026-11', empId: 'a', month: '2026-11', absentDays: 2, leaveDays: 0, bonus: 300, absentDates: [], presentDates: [] }];
+    const summary = monthSummary(d.employees, d.advances, d.payouts, '2026-11', '2026-11-29', d.extras);
+    expect(summary.rows[0].salary).toBe(3100);
+    expect(summary.rows[0].remaining).toBe(2800);
+    const csv = monthCsv(summary, 'en');
+    expect(csv).toContain('3100');
+    expect(csv).toContain('2800');
   });
 });
