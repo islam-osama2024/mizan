@@ -284,3 +284,24 @@ describe('user examples: prorate, weekly off, carryover', () => {
     expect(dec.carryIn).toBe(500); expect(dec.remaining).toBe(1500);
   });
 });
+
+describe('installments, february cap, salary effective date', () => {
+  it('advance installments deduct per month with remainder last', () => {
+    const e = emp('a', 3000);
+    const advs = [{ id: 'x', empId: 'a', date: '2026-11-05', amount: 1000, installments: 3, createdAt: 1 }];
+    expect(employeeMonth(e, advs, [], '2026-11', '2026-11-29', []).advancesTotal).toBe(333.33);
+    expect(employeeMonth(e, advs, [], '2026-12', '2026-12-15', []).advancesTotal).toBe(333.33);
+    expect(employeeMonth(e, advs, [], '2027-01', '2027-01-15', []).advancesTotal).toBe(333.34);
+    expect(employeeMonth(e, advs, [], '2027-02', '2027-02-15', []).advancesTotal).toBe(0);
+  });
+  it('full absence in February leaves no salary', () => {
+    const e = { id: 'f', name: 'f', salary: 3000, payType: 'monthly', active: true };
+    const m = employeeMonth(e, [], [], '2026-02', '2026-03-01', [{ id: 'x', empId: 'f', month: '2026-02', absentDays: 28, leaveDays: 0, bonus: 0 }]);
+    expect(m.salary).toBe(0);
+  });
+  it('salary change applies from its effective month only', () => {
+    const e = { id: 's', name: 's', salary: 4000, payType: 'monthly', active: true, salaryHistory: [{ fromMonth: '0000-01', salary: 3000, dailyWage: 0 }, { fromMonth: '2026-12', salary: 4000, dailyWage: 0 }] };
+    expect(employeeMonth(e, [], [], '2026-11', '2026-11-29', []).salary).toBe(3000);
+    expect(employeeMonth(e, [], [], '2026-12', '2026-12-15', []).salary).toBe(4000);
+  });
+});
