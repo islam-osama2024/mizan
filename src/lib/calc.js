@@ -81,7 +81,11 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const pay0 = effectivePay(emp, month);
   const daily = pay0.payType === 'daily';
   const ex = extras.find((x) => x.empId === emp.id && x.month === month);
-  const days = daily || emp.startDate ? monthDaysWorked(emp, month, today) : monthDaysFromFirst(month, today);
+  const rawDays = daily || emp.startDate ? monthDaysWorked(emp, month, today) : monthDaysFromFirst(month, today);
+  // Monthly staff with an end date but no start date: counted days (and so
+  // the attendance dates) stop at the end date, otherwise absences after
+  // leaving would be deducted again from the already pro-rated salary.
+  const days = !daily && !emp.startDate && emp.endDate ? Math.min(rawDays, employmentDaysInMonth(emp, month)) : rawDays;
   const dates = countedDates(emp, month, days);
   const off = dates.filter((d) => isWeekOff(emp, d));
   const markMode = emp.attendance === 'mark';

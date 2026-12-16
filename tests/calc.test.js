@@ -335,6 +335,19 @@ describe('employment bounds (Codex PR #3 review)', () => {
     const legacy = employeeMonth(edited, [], [{ ...payouts[0], prorated: undefined, deduction: undefined }], '2026-11', '2026-12-16', []);
     expect(legacy.prorated).toBe(2500);
   });
+  it('end date without start date bounds attendance to the employment overlap', () => {
+    const noStart = { ...e, startDate: '' };
+    const after = [{ id: 'x', empId: 'b', month: '2026-11', absentDays: 0, leaveDays: 0, bonus: 0, absentDates: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'] }];
+    const m = employeeMonth(noStart, [], [], '2026-11', '2026-12-16', after);
+    expect(m.days).toBe(25);
+    expect(m.absent).toBe(0);
+    expect(m.salary).toBe(2500);
+    const before = [{ ...after[0], absentDates: ['2026-11-24', '2026-11-25'] }];
+    expect(employeeMonth(noStart, [], [], '2026-11', '2026-12-16', before).salary).toBe(2300);
+    const dec = employeeMonth(noStart, [], [], '2026-12', '2026-12-16', []);
+    expect(dec.days).toBe(0);
+    expect(dec.salary).toBe(0);
+  });
   it('carried advance is exposed for the breakdown', () => {
     const advs = [{ id: 'x', empId: 'b', date: '2026-10-05', amount: 3500, createdAt: 1 }];
     const m = employeeMonth(e, advs, [], '2026-11', '2026-12-16', []);
