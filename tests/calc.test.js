@@ -95,12 +95,12 @@ describe('month summary and drawer total', () => {
 
 import { daysWorked, validISODate } from '../src/lib/calc.js';
 describe('days worked', () => {
-  it('counts end minus start: 20th to 25th is 5 days', () => expect(daysWorked('2026-11-20', '2026-11-25', '2026-12-01')).toBe(5));
-  it('same day is 0', () => expect(daysWorked('2026-11-20', '2026-11-20', '2026-12-01')).toBe(0));
+  it('counts inclusively: 20th to 25th is 6 days', () => expect(daysWorked('2026-11-20', '2026-11-25', '2026-12-01')).toBe(6));
+  it('same day is 1', () => expect(daysWorked('2026-11-20', '2026-11-20', '2026-12-01')).toBe(1));
   it('counts to today when there is no end date', () => expect(daysWorked('2026-11-20', '', '2026-11-28')).toBe(8));
   it('crosses months and leap years', () => {
-    expect(daysWorked('2026-10-30', '2026-11-02', '2027-01-01')).toBe(3);
-    expect(daysWorked('2028-02-27', '2028-03-01', '2028-03-02')).toBe(3);
+    expect(daysWorked('2026-10-30', '2026-11-02', '2027-01-01')).toBe(4);
+    expect(daysWorked('2028-02-27', '2028-03-01', '2028-03-02')).toBe(4);
   });
   it('null without a start, 0 if backwards', () => {
     expect(daysWorked('', '', '2026-11-28')).toBeNull();
@@ -116,11 +116,11 @@ describe('days worked', () => {
 import { monthDaysWorked } from '../src/lib/calc.js';
 describe('daily wage employees', () => {
   const d = (extra) => ({ id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 150, active: true, ...extra });
-  it('days inside a month: 20th to 25th is 5', () => expect(monthDaysWorked(d({ startDate: '2026-11-20', endDate: '2026-11-25' }), '2026-11', '2026-12-05')).toBe(5));
+  it('days inside a month: 20th to 25th inclusive is 6', () => expect(monthDaysWorked(d({ startDate: '2026-11-20', endDate: '2026-11-25' }), '2026-11', '2026-12-05')).toBe(6));
   it('clips to the month for ranges that span months', () => {
     const e = d({ startDate: '2026-10-25', endDate: '2026-11-05' });
     expect(monthDaysWorked(e, '2026-10', '2026-12-01')).toBe(7);
-    expect(monthDaysWorked(e, '2026-11', '2026-12-01')).toBe(4);
+    expect(monthDaysWorked(e, '2026-11', '2026-12-01')).toBe(5);
     expect(monthDaysWorked(e, '2026-12', '2026-12-01')).toBe(0);
   });
   it('ongoing: full past months, up to today in the current month', () => {
@@ -132,10 +132,10 @@ describe('daily wage employees', () => {
   it('pay = days x daily wage, advances still deducted', () => {
     const e = d({ startDate: '2026-11-20', endDate: '2026-11-25' });
     const m = employeeMonth(e, [adv('d', '2026-11-22', 200)], [], '2026-11', '2026-12-01');
-    expect(m.days).toBe(5);
-    expect(m.salary).toBe(750);
+    expect(m.days).toBe(6);
+    expect(m.salary).toBe(900);
     expect(m.advancesTotal).toBe(200);
-    expect(m.remaining).toBe(550);
+    expect(m.remaining).toBe(700);
   });
   it('a paid month stays frozen even if the wage changes later', () => {
     const e = d({ startDate: '2026-11-20', endDate: '2026-11-25', dailyWage: 999 });
@@ -154,10 +154,10 @@ describe('absence and incentive', () => {
   const x = (empId, absentDays, bonus) => ({ id: `${empId}_2026-11`, empId, month: '2026-11', absentDays, bonus });
   it('absence days come off the days worked, not off the count itself', () => {
     const m = employeeMonth(d(), [], [], '2026-11', '2026-12-01', [x('d', 2, 0)]);
-    expect(m.days).toBe(10);
+    expect(m.days).toBe(11);
     expect(m.absent).toBe(2);
-    expect(m.paidDays).toBe(8);
-    expect(m.salary).toBe(800);
+    expect(m.paidDays).toBe(9);
+    expect(m.salary).toBe(900);
   });
   it('absence cannot exceed days worked', () => {
     const m = employeeMonth(d(), [], [], '2026-11', '2026-12-01', [x('d', 99, 0)]);
@@ -166,8 +166,8 @@ describe('absence and incentive', () => {
   });
   it('incentive is added to pay, then advances are deducted', () => {
     const m = employeeMonth(d(), [adv('d', '2026-11-05', 200)], [], '2026-11', '2026-12-01', [x('d', 2, 150)]);
-    expect(m.salary).toBe(950);
-    expect(m.remaining).toBe(750);
+    expect(m.salary).toBe(1050);
+    expect(m.remaining).toBe(850);
   });
   it('incentive also works for monthly employees', () => {
     const m = employeeMonth(emp('m', 2000), [adv('m', '2026-11-05', 500)], [], '2026-11', '2026-11-28', [x('m', 0, 300)]);
@@ -192,12 +192,12 @@ describe('leave days', () => {
   it('paid leave is recorded and does not reduce pay', () => {
     const m = employeeMonth(d, [], [], '2026-11', '2026-12-01', [{ id: 'x', empId: 'd', month: '2026-11', absentDays: 1, leaveDays: 2, bonus: 0 }]);
     expect(m.leave).toBe(2);
-    expect(m.paidDays).toBe(9);
-    expect(m.salary).toBe(900);
+    expect(m.paidDays).toBe(10);
+    expect(m.salary).toBe(1000);
   });
   it('leave plus absence cannot exceed days worked', () => {
     const m = employeeMonth(d, [], [], '2026-11', '2026-12-01', [{ id: 'x', empId: 'd', month: '2026-11', absentDays: 8, leaveDays: 9, bonus: 0 }]);
-    expect(m.leave).toBe(2);
+    expect(m.leave).toBe(3);
   });
 });
 
@@ -220,9 +220,16 @@ describe('monthly absence', () => {
 describe('monthly mid-month starter', () => {
   const e = { id: 'm', name: 'm', salary: 3500, payType: 'monthly', active: true, startDate: '2026-11-20' };
   const ex = [{ id: 'x', empId: 'm', month: '2026-11', absentDays: 2, leaveDays: 0, bonus: 0 }];
-  it('counts from the start date and deducts salary/30 per absent day', () => {
+  it('pro-rates a mid-month start: 11 of 30 days, minus 2 absent days', () => {
     const m = employeeMonth(e, [], [], '2026-11', '2026-11-29', ex);
-    expect(m.days).toBe(9); expect(m.paidDays).toBe(7); expect(m.deduction).toBeCloseTo(233.33, 2); expect(m.salary).toBeCloseTo(3266.67, 2);
+    expect(m.days).toBe(9); expect(m.paidDays).toBe(7); expect(m.deduction).toBeCloseTo(233.33, 2);
+    expect(m.prorated).toBe(1050); expect(m.salary).toBeCloseTo(816.67, 2);
+  });
+  it('pro-rates leaving mid-month and keeps a closed month frozen', () => {
+    const leaving = { ...e, startDate: '2026-01-01', endDate: '2026-11-15' };
+    expect(employeeMonth(leaving, [], [], '2026-11', '2026-12-01', []).salary).toBe(1750);
+    const payout = [{ id: 'p', empId: 'm', month: '2026-11', salary: 3500, amount: 3500, paidAt: '2026-11-30' }];
+    expect(employeeMonth(e, [], payout, '2026-11', '2026-12-01', []).salary).toBe(3500);
   });
   it('caps absence at days counted', () => {
     const m = employeeMonth(e, [], [], '2026-11', '2026-11-29', [{ ...ex[0], absentDays: 50 }]);
@@ -252,6 +259,28 @@ describe('attendance', () => {
   it('daily employee: wage x (days - absent)', () => {
     const d = { id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 100, startDate: '2026-11-01', weekOff: 5, active: true };
     const m = employeeMonth(d, [], [], '2026-11', '2026-11-11', ex({ empId: 'd', absentDates: ['2026-11-03', '2026-11-06'] }));
-    expect(m.days).toBe(10); expect(m.absent).toBe(1); expect(m.salary).toBe(900);
+    expect(m.days).toBe(10); expect(m.absent).toBe(1); expect(m.salary).toBe(800);
+  });
+});
+
+describe('user examples: prorate, weekly off, carryover', () => {
+  it('monthly starter 20 Nov, salary 3500, no absence = 1050 not 3500', () => {
+    const e = { id: 'm', name: 'm', salary: 3500, payType: 'monthly', active: true, startDate: '2026-11-20' };
+    expect(employeeMonth(e, [], [], '2026-11', '2026-11-29', []).salary).toBe(1050);
+  });
+  it('daily wage: weekly Friday off is unpaid, monthly off is paid', () => {
+    // 1-10 Nov 2026 inclusive is 10 days with Friday 6th off and 1 absent day = 8 paid days.
+    const d = { id: 'd', name: 'd', salary: 0, payType: 'daily', dailyWage: 100, startDate: '2026-11-01', endDate: '2026-11-10', weekOff: 5, active: true };
+    const m = employeeMonth(d, [], [], '2026-11', '2026-12-01', [{ id: 'x', empId: 'd', month: '2026-11', absentDays: 1, leaveDays: 0, bonus: 0 }]);
+    expect(m.paidDays).toBe(8); expect(m.salary).toBe(800);
+    const monthly = { id: 'm', name: 'm', salary: 3000, payType: 'monthly', weekOff: 5, active: true };
+    expect(employeeMonth(monthly, [], [], '2026-11', '2026-11-29', []).salary).toBe(3000);
+  });
+  it('advance over salary carries into the next month', () => {
+    const e = emp('a', 2000);
+    const advs = [adv('a', '2026-11-03', 2500)];
+    expect(employeeMonth(e, advs, [], '2026-11', '2026-11-29', []).overdrawn).toBe(500);
+    const dec = employeeMonth(e, advs, [], '2026-12', '2026-12-15', []);
+    expect(dec.carryIn).toBe(500); expect(dec.remaining).toBe(1500);
   });
 });
