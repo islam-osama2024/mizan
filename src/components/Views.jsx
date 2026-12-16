@@ -299,12 +299,13 @@ export function EmployeeDetail({ id }) {
       <Attendance emp={emp} m={m} />
 
       <section className="calc" aria-label={t.remaining}>
-        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && <small> ({m.absent > 0 ? t.daysAbsent(fmt.num(m.days), fmt.num(m.absent), fmt.num(m.paidDays)) + ' ' : ''}{t.daysTimes(fmt.num(m.paidDays), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.daily ? m.base : m.effectiveSalary)}</b></div>
+        <div className="calc-row"><span>{m.daily ? t.perDay : t.salary}{m.daily && <small> ({m.absent > 0 ? t.daysAbsent(fmt.num(m.days), fmt.num(m.absent), fmt.num(m.paidDays)) + ' ' : ''}{t.daysTimes(fmt.num(m.paidDays), fmt.money(m.dailyWage))})</small>}</span><b>{fmt.money(m.daily ? m.base : (m.prorated ?? m.effectiveSalary))}</b></div>
         {!m.daily && m.absent > 0 && <div className="calc-row minus"><span>{t.absentDays} <small>({fmt.money(m.effectiveSalary)} ÷ 30 × {fmt.num(m.absent)})</small></span><b>− {fmt.money(m.deduction)}</b></div>}
         <p className="hint-line">{t.workedLine(fmt.num(m.paidDays), fmt.num(m.absent), fmt.num(m.days))}</p>
         {m.leave > 0 && <p className="hint-line">{t.leaveLine(fmt.num(m.leave))}</p>}
         {m.bonus > 0 && <div className="calc-row plus"><span>{t.bonus}</span><b>+ {fmt.money(m.bonus)}</b></div>}
         <div className="calc-row minus"><span>{t.advances} <small>({t.advancesCount(m.advances.length)})</small></span><b>− {fmt.money(m.advancesTotal)}</b></div>
+        {m.carryIn > 0 && <div className="calc-row minus"><span>{t.carriedAdvance}</span><b>− {fmt.money(m.carryIn)}</b></div>}
         <div className={`calc-total ${m.paid ? 'done' : ''}`}>
           <span>{m.paid ? t.paidDone : t.remaining}</span>
           <b><CountUp value={m.remaining} format={fmt.money} /></b>

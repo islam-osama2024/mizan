@@ -312,3 +312,24 @@ describe('pay type history', () => {
     expect(employeeMonth(e, [], [], '2026-11', '2026-11-29', []).salary).toBe(3000);
   });
 });
+
+describe('employment bounds (Codex PR #3 review)', () => {
+  const e = { id: 'b', name: 'b', salary: 3000, payType: 'monthly', active: true, startDate: '2026-01-01', endDate: '2026-11-25', weekOff: 5 };
+  it('month after leaving earns nothing, not a full salary', () => {
+    expect(employeeMonth(e, [], [], '2026-12', '2026-12-16', []).salary).toBe(0);
+  });
+  it('month before starting earns nothing', () => {
+    const f = { ...e, startDate: '2027-02-01', endDate: '' };
+    expect(employeeMonth(f, [], [], '2027-01', '2027-01-31', []).salary).toBe(0);
+  });
+  it('partial final month still pro-rates, full February pays in full', () => {
+    expect(employeeMonth(e, [], [], '2026-11', '2026-12-16', []).salary).toBe(2500);
+    expect(employeeMonth(e, [], [], '2026-02', '2026-03-01', []).salary).toBe(3000);
+  });
+  it('carried advance is exposed for the breakdown', () => {
+    const advs = [{ id: 'x', empId: 'b', date: '2026-10-05', amount: 3500, createdAt: 1 }];
+    const m = employeeMonth(e, advs, [], '2026-11', '2026-12-16', []);
+    expect(m.carryIn).toBe(500);
+    expect(m.remaining).toBe(2000);
+  });
+});

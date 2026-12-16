@@ -94,8 +94,13 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const paidDays = Math.max(0, days - absent - (daily ? off.length : 0));
   const pay = pay0;
   const fullSalary = pay.salary;
-  const partial = !daily && ((emp.startDate && monthOf(emp.startDate) === month && emp.startDate !== month + '-01') || (emp.endDate && monthOf(emp.endDate) === month && emp.endDate < isoOf(dayNum(nextMonthStart(month)) - 1)));
-  const prorated = daily ? fullSalary : partial ? money(fullSalary * Math.min(30, days) / 30) : fullSalary;
+  // Monthly pay is bounded by the employment dates: a month entirely before
+  // the start or after the end earns nothing (not a phantom full salary),
+  // a partial month pro-rates by days/30, and a fully covered month --
+  // February included -- earns the full salary.
+  const overlap = employmentDaysInMonth(emp, month);
+  const monthLen = dayNum(nextMonthStart(month)) - dayNum(month + '-01');
+  const prorated = daily ? fullSalary : overlap === 0 ? 0 : overlap < monthLen ? money(fullSalary * Math.min(30, days, overlap) / 30) : fullSalary;
   const allWorkingAbsent = !daily && days > 0 && absent >= Math.max(1, days - off.length);
   const deduction = daily ? 0 : allWorkingAbsent ? prorated : Math.min(prorated, money((fullSalary / 30) * absent));
   const bonus = money(payout?.bonus ?? ex?.bonus ?? 0);
