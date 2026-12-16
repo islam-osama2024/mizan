@@ -100,6 +100,15 @@ export default function Settings() {
       </section>
 
       <section className="panel">
+        <h2>{t.trash}</h2>
+        {data.employees.filter((e) => e.deletedAt).length === 0 ? <p className="muted">{t.trashEmpty}</p> : data.employees.filter((e) => e.deletedAt).map((e) => (
+          <div key={e.id} className="row-actions"><span>{e.name}</span><button className="btn ghost" onClick={() => dispatch({ type: 'employee/restore', id: e.id })}>{t.restore}</button></div>
+        ))}
+        <h2>{t.auditLog}</h2>
+        {(data.audit || []).slice(-20).reverse().map((a) => <p key={a.id} className="muted small">{new Date(a.at).toLocaleString()} · {a.action} {a.detail}</p>)}
+      </section>
+
+      <section className="panel">
         <h2>{t.danger}</h2>
         <button className="btn danger-ghost" onClick={wipe}><Icon name="trash" size={18} /> {t.wipe}</button>
       </section>

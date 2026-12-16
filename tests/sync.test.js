@@ -52,3 +52,15 @@ describe('first connect merge', () => {
     expect(m.advances).toEqual([]);
   });
 });
+
+describe('cloud sanitize', () => {
+  it('drops corrupt cloud records instead of crashing', async () => {
+    const { dataFromMirror, emptyMirror } = await import('../src/lib/sync.js');
+    const m = emptyMirror();
+    m.employees.a = { id: 'a', name: 'Ali', salary: 2000, active: true, createdAt: 1 };
+    m.advances.bad = { id: 'bad', empId: 'a', date: '2026-02-30', amount: 50 };
+    m.advances.ok = { id: 'ok', empId: 'a', date: '2026-11-03', amount: 50 };
+    const d = dataFromMirror(m);
+    expect(d.advances.map((a) => a.id)).toEqual(['ok']);
+  });
+});
