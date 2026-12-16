@@ -300,8 +300,15 @@ describe('installments, february cap, salary effective date', () => {
     expect(m.salary).toBe(0);
   });
   it('salary change applies from its effective month only', () => {
-    const e = { id: 's', name: 's', salary: 4000, payType: 'monthly', active: true, salaryHistory: [{ fromMonth: '0000-01', salary: 3000, dailyWage: 0 }, { fromMonth: '2026-12', salary: 4000, dailyWage: 0 }] };
+    const e = { id: 's', name: 's', salary: 4000, payType: 'monthly', active: true, salaryHistory: [{ fromMonth: '0000-01', salary: 3000, dailyWage: 0, payType: 'monthly' }, { fromMonth: '2026-12', salary: 4000, dailyWage: 0, payType: 'monthly' }] };
     expect(employeeMonth(e, [], [], '2026-11', '2026-11-29', []).salary).toBe(3000);
     expect(employeeMonth(e, [], [], '2026-12', '2026-12-15', []).salary).toBe(4000);
+  });
+});
+
+describe('pay type history', () => {
+  it('earlier month stays monthly after switching to daily later', () => {
+    const e = { id: 'p', name: 'p', salary: 0, dailyWage: 100, payType: 'daily', active: true, startDate: '2026-11-01', salaryHistory: [{ fromMonth: '0000-01', salary: 3000, dailyWage: 0, payType: 'monthly' }, { fromMonth: '2026-12', salary: 0, dailyWage: 100, payType: 'daily' }] };
+    expect(employeeMonth(e, [], [], '2026-11', '2026-11-29', []).salary).toBe(3000);
   });
 });

@@ -44,10 +44,10 @@ export const payoutFor = (payouts, empId, month) =>
 /** Salary/daily wage in force for a month, from salaryHistory effective dates. */
 export function effectivePay(emp, month) {
   const hist = [...(emp.salaryHistory || [])].filter((h) => h && h.fromMonth).sort((a, b) => (a.fromMonth < b.fromMonth ? -1 : 1));
-  if (!hist.length) return { salary: Number(emp.salary) || 0, dailyWage: Number(emp.dailyWage) || 0 };
+  if (!hist.length) return { salary: Number(emp.salary) || 0, dailyWage: Number(emp.dailyWage) || 0, payType: emp.payType === 'daily' ? 'daily' : 'monthly' };
   let cur = hist[0];
   for (const h of hist) if (h.fromMonth <= month) cur = h;
-  return { salary: Number(cur.salary) || 0, dailyWage: Number(cur.dailyWage) || 0 };
+  return { salary: Number(cur.salary) || 0, dailyWage: Number(cur.dailyWage) || 0, payType: cur.payType === 'daily' ? 'daily' : 'monthly' };
 }
 
 /** Portion of an advance deducted in a given month (installments support). */
@@ -78,7 +78,8 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
   const payout = payoutFor(payouts, emp.id, month);
   const advancesTotal = money(list.reduce((s, a) => s + a.portion, 0));
-  const daily = emp.payType === 'daily';
+  const pay0 = effectivePay(emp, month);
+  const daily = pay0.payType === 'daily';
   const ex = extras.find((x) => x.empId === emp.id && x.month === month);
   const days = daily || emp.startDate ? monthDaysWorked(emp, month, today) : monthDaysFromFirst(month, today);
   const dates = countedDates(emp, month, days);
@@ -91,7 +92,7 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const leave = Math.min(payout?.leave ?? ex?.leaveDays ?? 0, Math.max(0, days - absent - (daily ? off.length : 0)));
   // Weekly day off is paid for monthly staff, unpaid for daily-wage staff.
   const paidDays = Math.max(0, days - absent - (daily ? off.length : 0));
-  const pay = effectivePay(emp, month);
+  const pay = pay0;
   const fullSalary = pay.salary;
   const partial = !daily && ((emp.startDate && monthOf(emp.startDate) === month && emp.startDate !== month + '-01') || (emp.endDate && monthOf(emp.endDate) === month && emp.endDate < isoOf(dayNum(nextMonthStart(month)) - 1)));
   const prorated = daily ? fullSalary : partial ? money(fullSalary * Math.min(30, days) / 30) : fullSalary;

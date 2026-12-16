@@ -41,7 +41,7 @@ export function sanitize(raw) {
     weekOff: Number.isInteger(Number(e.weekOff)) && e.weekOff !== null && e.weekOff !== '' && Number(e.weekOff) >= 0 && Number(e.weekOff) <= 6 ? Number(e.weekOff) : null,
     attendance: e.attendance === 'mark' ? 'mark' : 'auto',
     active: e.active !== false,
-    salaryHistory: Array.isArray(e.salaryHistory) ? e.salaryHistory.filter((h) => h && /^\d{4}-\d{2}$/.test(h.fromMonth)).map((h) => ({ fromMonth: h.fromMonth, salary: num(h.salary ?? 0), dailyWage: num(h.dailyWage ?? 0) })) : [],
+    salaryHistory: Array.isArray(e.salaryHistory) ? e.salaryHistory.filter((h) => h && /^\d{4}-\d{2}$/.test(h.fromMonth)).map((h) => ({ fromMonth: h.fromMonth, salary: num(h.salary ?? 0), dailyWage: num(h.dailyWage ?? 0), payType: h.payType === 'daily' ? 'daily' : 'monthly' })) : [],
   }));
   if (employees.some((e) => !e.name)) throw new Error('invalid');
   const ids = new Set(employees.map((e) => e.id));
@@ -143,9 +143,9 @@ export function reducer(state, action) {
       const e = action.employee;
       const prev = state.employees.find((x) => x.id === e.id);
       const fromMonth = action.salaryFromMonth || monthOf(todayISO());
-      const payChanged = prev && (Number(prev.salary) !== Number(e.salary) || Number(prev.dailyWage || 0) !== Number(e.dailyWage || 0));
+      const payChanged = prev && (Number(prev.salary) !== Number(e.salary) || Number(prev.dailyWage || 0) !== Number(e.dailyWage || 0) || prev.payType !== e.payType);
       const salaryHistory = payChanged
-        ? [...(prev.salaryHistory?.length ? prev.salaryHistory : [{ fromMonth: '0000-01', salary: prev.salary, dailyWage: prev.dailyWage || 0 }]).filter((h) => h.fromMonth !== fromMonth), { fromMonth, salary: e.salary, dailyWage: e.dailyWage || 0 }]
+        ? [...(prev.salaryHistory?.length ? prev.salaryHistory : [{ fromMonth: '0000-01', salary: prev.salary, dailyWage: prev.dailyWage || 0, payType: prev.payType }]).filter((h) => h.fromMonth !== fromMonth), { fromMonth, salary: e.salary, dailyWage: e.dailyWage || 0, payType: e.payType }]
         : (prev?.salaryHistory || e.salaryHistory || []);
       const employee = { ...e, salaryHistory };
       return {
