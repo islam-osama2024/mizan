@@ -56,8 +56,10 @@ export function dataFromMirror(mirror) {
   };
   // Cloud docs are untrusted: drop records that fail validation instead of crashing.
   try { return sanitize(raw); } catch { /* fall through to per-record filtering */ }
-  const keep = (list, key) => list.filter((r) => { try { sanitize({ ...raw, employees, advances: key === 'advances' ? [r] : [], payouts: key === 'payouts' ? [r] : [], extras: key === 'extras' ? [r] : [], audit: [] }); return true; } catch { return false; } });
-  const goodEmployees = employees.filter((e) => { try { sanitize({ version: 1, employees: [e], advances: [], payouts: [], extras: [], audit: [] }); return true; } catch { return false; } });
+  const goodEmployees0 = employees.filter((e) => { try { sanitize({ version: 1, employees: [e], advances: [], payouts: [], extras: [], audit: [] }); return true; } catch { return false; } });
+  const seenNid = new Set();
+  const goodEmployees = goodEmployees0.map((e) => { if (e.nationalId && seenNid.has(e.nationalId)) return { ...e, nationalId: '' }; if (e.nationalId) seenNid.add(e.nationalId); return e; });
+  const keep = (list, key) => list.filter((r) => { try { sanitize({ version: 1, employees: goodEmployees, advances: key === 'advances' ? [r] : [], payouts: key === 'payouts' ? [r] : [], extras: key === 'extras' ? [r] : [], audit: [] }); return true; } catch { return false; } });
   const goodIds = new Set(goodEmployees.map((e) => e.id));
   return sanitize({ version: 1, employees: goodEmployees, advances: keep(raw.advances.filter((a) => goodIds.has(a.empId)), 'advances'), payouts: keep(raw.payouts.filter((x) => goodIds.has(x.empId)), 'payouts'), extras: keep(raw.extras.filter((x) => goodIds.has(x.empId)), 'extras'), audit: raw.audit });
 }

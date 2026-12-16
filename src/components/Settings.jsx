@@ -19,7 +19,7 @@ function download(name, text, type) {
 }
 
 export default function Settings() {
-  const { t, lang, setLang, cloudState, setLocalOnly, prefs, setTheme, data, dispatch, toast, confirm, month, installPrompt, doInstall, config } = useApp();
+  const { t, lang, setLang, cloudState, setLocalOnly, prefs, setTheme, setShopName, data, dispatch, toast, confirm, month, installPrompt, doInstall, config } = useApp();
   const file = useRef(null);
 
   const exportJson = () => download(`${config.storageKey}-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
@@ -74,6 +74,7 @@ export default function Settings() {
       </section>
 
       <section className="panel">
+        <Field label={t.shopName} id="s-shop"><input id="s-shop" maxLength={80} value={prefs.shopName || ''} placeholder={config.businessName[lang]} onChange={(e) => setShopName(e.target.value)} /></Field>
         <h2>{t.language}</h2>
         <div className="seg" role="group" aria-label={t.language}>
           <button aria-pressed={lang === 'ar'} onClick={() => setLang('ar')}>العربية</button>
@@ -117,7 +118,7 @@ export default function Settings() {
         <div className="about-logo" aria-hidden="true"><Logo logo={config.logo} /></div>
         <Wordmark config={config} size="lg" />
         <span>{config.tagline[lang]}</span>
-        <span>{config.businessName[lang]}</span>
+        <span>{prefs.shopName || config.businessName[lang]}</span>
         <p><Icon name="shield" size={16} /> {t.aboutText}</p>
         <small className="build" dir="ltr">build {typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}</small>
         {config.credit.show && <p className="credit">{config.credit.text}</p>}

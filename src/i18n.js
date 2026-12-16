@@ -2,7 +2,7 @@
 export const dict = {
   ar: {
     dir: 'rtl', locale: 'ar-EG',
-    home: 'الرئيسية', team: 'الفريق', settings: 'الإعدادات', trash: 'سلة المحذوفات', restore: 'استرجاع', auditLog: 'سجل التعديلات', trashEmpty: 'السلة فاضية.',
+    home: 'الرئيسية', team: 'الفريق', settings: 'الإعدادات', trash: 'سلة المحذوفات', shopName: 'اسم المحل', attWarn: (n) => `تنبيه: ${n} يوم غير متعلّم حضور وبيتحسب غياب. علّم أيام الحضور عشان المرتب ميقلش بالغلط.`, appError: 'حصل خطأ في العرض. بياناتك محفوظة، حدّث الصفحة.', reload: 'تحديث الصفحة', restore: 'استرجاع', auditLog: 'سجل التعديلات', trashEmpty: 'السلة فاضية.',
     month: 'الشهر', prevMonth: 'الشهر السابق', nextMonth: 'الشهر التالي', thisMonth: 'هذا الشهر',
     outOfDrawer: 'خرج من الدرج', outOfDrawerHint: 'سلف مدفوعة + باقي مرتبات مدفوعة',
     totalSalaries: 'إجمالي المرتبات', totalAdvances: 'إجمالي السلف', totalRemaining: 'الباقي بعد السلف',
@@ -51,7 +51,7 @@ export const dict = {
   },
   en: {
     dir: 'ltr', locale: 'en-GB',
-    home: 'Home', team: 'Team', settings: 'Settings', trash: 'Trash', restore: 'Restore', auditLog: 'Audit log', trashEmpty: 'Trash is empty.',
+    home: 'Home', team: 'Team', settings: 'Settings', trash: 'Trash', shopName: 'Shop name', attWarn: (n) => `Warning: ${n} unmarked days count as absent. Mark attendance so pay is not reduced by mistake.`, appError: 'A display error occurred. Your data is saved; reload the page.', reload: 'Reload', restore: 'Restore', auditLog: 'Audit log', trashEmpty: 'Trash is empty.',
     month: 'Month', prevMonth: 'Previous month', nextMonth: 'Next month', thisMonth: 'This month',
     outOfDrawer: 'Out of the drawer', outOfDrawerHint: 'Advances paid + remaining salaries paid',
     totalSalaries: 'Total salaries', totalAdvances: 'Total advances', totalRemaining: 'Remaining after advances',
