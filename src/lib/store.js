@@ -7,7 +7,7 @@ export const SCHEMA_VERSION = 1;
 export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [], extras: [], audit: [] });
 
 /** Validate + normalise untrusted data (from storage or an imported file). */
-export function sanitize(raw) {
+export function sanitize(raw, opts = {}) {
   if (!raw || typeof raw !== 'object') throw new Error('invalid');
   const num = (v) => {
     const n = Number(v);
@@ -45,13 +45,14 @@ export function sanitize(raw) {
     attendance: e.attendance === 'mark' ? 'mark' : 'auto',
     active: e.active !== false,
     deletedAt: Number(e.deletedAt) || 0,
+    wasActive: e.wasActive !== false,
     salaryHistory: Array.isArray(e.salaryHistory) ? e.salaryHistory.filter((h) => h && /^\d{4}-\d{2}$/.test(h.fromMonth)).map((h) => ({ fromMonth: h.fromMonth, salary: num(h.salary ?? 0), dailyWage: num(h.dailyWage ?? 0), payType: h.payType === 'daily' ? 'daily' : 'monthly' })) : [],
   }));
   if (employees.some((e) => !e.name)) throw new Error('invalid');
   const ids = new Set(employees.map((e) => e.id));
   if (ids.size !== employees.length) throw new Error('invalid');
   const nids = employees.map((e) => e.nationalId).filter(Boolean);
-  if (new Set(nids).size !== nids.length) throw new Error('invalid');
+  if (!opts.lenientDuplicates && new Set(nids).size !== nids.length) throw new Error('invalid');
   const advances = raw.advances.map((a) => {
     if (!ids.has(a.empId)) throw new Error('invalid');
     return {
@@ -101,12 +102,12 @@ export const backupKey = () => config.storageKey + ':backup';
 export function load(storage = globalThis.localStorage) {
   try {
     const raw = storage.getItem(config.storageKey);
-    if (raw) return sanitize(JSON.parse(raw));
+    if (raw) return sanitize(JSON.parse(raw), { lenientDuplicates: true });
   } catch {
     // Main copy is corrupt: fall through to the internal backup.
     try {
       const backup = storage.getItem(backupKey());
-      if (backup) return sanitize(JSON.parse(backup));
+      if (backup) return sanitize(JSON.parse(backup), { lenientDuplicates: true });
     } catch { /* both corrupt */ }
     return emptyData();
   }
@@ -115,7 +116,7 @@ export function load(storage = globalThis.localStorage) {
 
 export function save(data, storage = globalThis.localStorage) {
   try {
-    const next = JSON.stringify(sanitize(data));
+    const next = JSON.stringify(sanitize(data, { lenientDuplicates: true }));
     const current = storage.getItem(config.storageKey);
     if (current && current !== next) {
       try {
@@ -168,9 +169,9 @@ function reducerInner(state, action) {
     }
     case 'employee/remove':
       // Soft delete: keep advances/payouts/extras so history survives; restore from trash.
-      return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: Date.now(), active: false } : e)) };
+      return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: Date.now(), wasActive: e.active !== false, active: false } : e)) };
     case 'employee/restore':
-      return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: 0, active: true } : e)) };
+      return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: 0, active: e.wasActive !== false } : e)) };
     case 'advance/add': {
       const a = action.advance;
       // A month that is already paid for this employee is closed.

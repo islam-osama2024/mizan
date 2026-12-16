@@ -204,6 +204,7 @@ function Attendance({ emp, m }) {
     <section className="adjust cal" aria-label={t.attendance}>
       <h3>{t.attendance}</h3>
       <p className="muted small">{mark ? t.attMarkHint : t.attAutoHint}</p>
+      {mark && m.absent >= 5 && <p className="banner" role="alert">{t.attWarn(m.absent)}</p>}
       <div className="cal-grid">{heads.map((h, i) => <b key={'h' + i}>{h}</b>)}{cells}</div>
       <div className="cal-legend"><span><i className="ok" /> {t.attPresent}</span><span><i className="abs" /> {t.attAbsent}</span>{emp.weekOff !== null && emp.weekOff !== undefined && <span><i className="off" /> {t.attOff}</span>}</div>
       <p className="hint-line">{t.attSummary(fmt0(m.paidDays), fmt0(m.absent), fmt0(m.offCount))}</p>

@@ -95,6 +95,7 @@ export function EmployeeSheet({ empId, onClose, onDeleted }) {
     if (payType === 'daily' && !startDate) er.start = t.errStartNeeded;
     const nidDigits = normalizeDigits(nid);
     if (!validNationalId(nidDigits)) er.nid = t.errNationalId;
+    if (nidDigits && data.employees.some((x) => x.id !== existing?.id && x.nationalId === nidDigits)) er.nid = t.errNationalId;
     setErrs(er);
     if (Object.keys(er).length) return;
     dispatch({ type: 'employee/save', salaryFromMonth: salaryFrom, employee: { id: existing?.id || uid(), name: name.trim(), role: role.trim(), phone: phone.trim(), address: address.trim(), nationalId: nidDigits, salary: payType === 'monthly' ? s : 0, payType, dailyWage: payType === 'daily' ? dw : 0, startDate, endDate, active, weekOff: weekOff === '' ? null : Number(weekOff), attendance } });
