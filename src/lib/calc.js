@@ -65,9 +65,11 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   const absent = Math.min(payout?.absent ?? calcAbsent, days);
   const leave = Math.min(payout?.leave ?? ex?.leaveDays ?? 0, Math.max(0, days - absent));
   const paidDays = Math.max(0, days - absent);
-  const deduction = daily ? 0 : Math.min(emp.salary, money(((Number(emp.salary) || 0) / 30) * absent));
+  const fullSalary = Number(emp.salary) || 0;
+  const prorated = daily ? fullSalary : money(fullSalary * Math.min(30, employmentDaysInMonth(emp, month)) / 30);
+  const deduction = daily ? 0 : Math.min(prorated, money((fullSalary / 30) * absent));
   const bonus = money(payout?.bonus ?? ex?.bonus ?? 0);
-  const base = daily ? money((Number(emp.dailyWage) || 0) * paidDays) : money(emp.salary - deduction);
+  const base = daily ? money((Number(emp.dailyWage) || 0) * paidDays) : money(prorated - deduction);
   const salary = payout ? payout.salary : money(base + bonus);
   const remaining = payout ? payout.amount : money(Math.max(0, salary - advancesTotal));
   const overdrawn = money(Math.max(0, advancesTotal - salary));
@@ -82,6 +84,7 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
     absentList,
     dated,
     deduction,
+    prorated: daily ? null : prorated,
     leave,
     paidDays,
     base,
@@ -139,21 +142,34 @@ export const uid = () =>
 export const validISODate = (v) => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z')));
 const dayNum = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 /**
- * Days worked, counted as end minus start (the start day counts, the end day does not):
- * 20th to 25th = 5 days. With no end date it counts up to today. Information only,
- * it never changes salary math. Returns null with no start date, 0 if the range is backwards.
+ * Days worked, inclusive of both the start and end dates:
+ * 20th to 25th = 6 days, same day = 1. With no end date it counts
+ * through yesterday. Returns null with no start date, 0 if backwards.
  */
 export function daysWorked(startDate, endDate, today) {
   if (!startDate || !validISODate(startDate)) return null;
-  const end = endDate && validISODate(endDate) ? endDate : today;
-  return Math.max(0, Math.round(dayNum(end) - dayNum(startDate)));
+  const hasEnd = endDate && validISODate(endDate);
+  const end = hasEnd ? endDate : today;
+  const diff = Math.round(dayNum(end) - dayNum(startDate));
+  if (diff < 0) return 0;
+  return hasEnd ? diff + 1 : diff;
+}
+
+/** Calendar days of employment overlapping a month, both ends inclusive.
+ *  No start/end date means the whole month. Used to pro-rate monthly pay. */
+export function employmentDaysInMonth(emp, month) {
+  const monthStart = month + '-01';
+  const monthEnd = isoOf(dayNum(nextMonthStart(month)) - 1);
+  const from = emp.startDate && emp.startDate > monthStart ? emp.startDate : monthStart;
+  const to = emp.endDate && emp.endDate < monthEnd ? emp.endDate : monthEnd;
+  return Math.max(0, Math.round(dayNum(to) - dayNum(from)) + 1);
 }
 
 const nextMonthStart = (month) => addMonths(month, 1) + '-01';
 /**
- * Days a daily-wage employee worked inside one month: the overlap of
- * [start, end) with the month (start day counts, end day does not).
- * With no end date it counts up to today. No start date means 0.
+ * Days worked inside one month: the overlap of [start, end] with the
+ * month, both ends inclusive. With no end date it counts through
+ * yesterday (today is not worked yet). No start date means 0.
  */
 /** Monthly staff: calendar days counted from the 1st (up to today for the current month). Salary day = salary / 30. */
 export function monthDaysFromFirst(month, today) {
@@ -182,8 +198,9 @@ export function monthDaysWorked(emp, month, today) {
   if (!emp.startDate) return 0;
   const monthStart = month + '-01';
   const from = emp.startDate > monthStart ? emp.startDate : monthStart;
-  const limit = nextMonthStart(month);
-  let to = emp.endDate || today;
+  const limit = isoOf(dayNum(nextMonthStart(month)) - 1);
+  let to = emp.endDate || isoOf(dayNum(today) - 1);
   if (to > limit) to = limit;
-  return Math.max(0, Math.round(dayNum(to) - dayNum(from)));
+  const diff = Math.round(dayNum(to) - dayNum(from));
+  return diff < 0 ? 0 : diff + 1;
 }
