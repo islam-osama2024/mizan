@@ -78,6 +78,8 @@ export function sanitize(raw, opts = {}) {
       ...(p.absent !== undefined ? { absent: Math.round(num(p.absent)) } : {}),
       ...(p.bonus !== undefined ? { bonus: num(p.bonus) } : {}),
       ...(p.leave !== undefined ? { leave: Math.round(num(p.leave)) } : {}),
+      ...(p.prorated !== undefined ? { prorated: num(p.prorated) } : {}),
+      ...(p.deduction !== undefined ? { deduction: num(p.deduction) } : {}),
     };
   });
   if (new Set(advances.map((a) => a.id)).size !== advances.length) throw new Error('invalid');
@@ -185,9 +187,9 @@ function reducerInner(state, action) {
       return { ...state, advances: state.advances.filter((a) => a.id !== action.id) };
     }
     case 'payout/add': {
-      const { empId, month, salary, amount, paidAt, days, absent, bonus, leave } = action;
+      const { empId, month, salary, amount, paidAt, days, absent, bonus, leave, prorated, deduction } = action;
       if (payoutFor(state.payouts, empId, month)) return state;
-      return { ...state, payouts: [...state.payouts, { id: uid(), empId, month, salary, amount, paidAt: paidAt || todayISO(), ...(days !== undefined ? { days, absent, bonus, leave: leave ?? 0 } : {}) }] };
+      return { ...state, payouts: [...state.payouts, { id: uid(), empId, month, salary, amount, paidAt: paidAt || todayISO(), ...(days !== undefined ? { days, absent, bonus, leave: leave ?? 0, ...(prorated !== undefined ? { prorated, deduction: deduction ?? 0 } : {}) } : {}) }] };
     }
     case 'extra/set': {
       const { empId, month, absentDays = 0, leaveDays = 0, bonus = 0, absentDates = [], presentDates = [] } = action;

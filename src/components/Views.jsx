@@ -44,7 +44,7 @@ export function Home() {
     if (!open.length) return;
     const total = open.reduce((a, r) => a + r.remaining, 0);
     if (await confirm(t.confirmPayAll(open.length, fmt.money(total)), { label: t.closeMonth })) {
-      open.forEach((r) => dispatch({ type: 'payout/add', empId: r.emp.id, month, salary: r.salary, amount: r.remaining, paidAt: todayISO(), days: r.days ?? 0, absent: r.absent, bonus: r.bonus, leave: r.leave }));
+      open.forEach((r) => dispatch({ type: 'payout/add', empId: r.emp.id, month, salary: r.salary, amount: r.remaining, paidAt: todayISO(), days: r.days ?? 0, absent: r.absent, bonus: r.bonus, leave: r.leave, prorated: r.prorated ?? undefined, deduction: r.deduction }));
       toast(t.paidToast);
     }
   };
@@ -257,7 +257,7 @@ export function EmployeeDetail({ id }) {
 
   const pay = async () => {
     if (await confirm(t.confirmPay(emp.name, fmt.money(m.remaining)), { label: t.markPaid })) {
-      dispatch({ type: 'payout/add', empId: emp.id, month, salary: m.salary, amount: m.remaining, paidAt: todayISO(), days: m.days ?? 0, absent: m.absent, bonus: m.bonus, leave: m.leave });
+      dispatch({ type: 'payout/add', empId: emp.id, month, salary: m.salary, amount: m.remaining, paidAt: todayISO(), days: m.days ?? 0, absent: m.absent, bonus: m.bonus, leave: m.leave, prorated: m.prorated ?? undefined, deduction: m.deduction });
       toast(t.paidToast);
     }
   };

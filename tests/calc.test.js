@@ -326,6 +326,15 @@ describe('employment bounds (Codex PR #3 review)', () => {
     expect(employeeMonth(e, [], [], '2026-11', '2026-12-16', []).salary).toBe(2500);
     expect(employeeMonth(e, [], [], '2026-02', '2026-03-01', []).salary).toBe(3000);
   });
+  it('paid month breakdown stays frozen if dates are edited later', () => {
+    const payouts = [{ id: 'p', empId: 'b', month: '2026-11', salary: 2500, amount: 2500, paidAt: '2026-11-30', days: 25, absent: 0, bonus: 0, leave: 0, prorated: 2500, deduction: 0 }];
+    const edited = { ...e, endDate: '2026-10-31' };
+    const m = employeeMonth(edited, [], payouts, '2026-11', '2026-12-16', []);
+    expect(m.salary).toBe(2500);
+    expect(m.prorated).toBe(2500);
+    const legacy = employeeMonth(edited, [], [{ ...payouts[0], prorated: undefined, deduction: undefined }], '2026-11', '2026-12-16', []);
+    expect(legacy.prorated).toBe(2500);
+  });
   it('carried advance is exposed for the breakdown', () => {
     const advs = [{ id: 'x', empId: 'b', date: '2026-10-05', amount: 3500, createdAt: 1 }];
     const m = employeeMonth(e, advs, [], '2026-11', '2026-12-16', []);
