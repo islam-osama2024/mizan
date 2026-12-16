@@ -4,7 +4,7 @@ import config from '../../brand.config.js';
 import { money, uid, monthOf, payoutFor, todayISO, advanceMonths } from './calc.js';
 
 export const SCHEMA_VERSION = 1;
-export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [], extras: [] });
+export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [], extras: [], audit: [] });
 
 /** Validate + normalise untrusted data (from storage or an imported file). */
 export function sanitize(raw) {
@@ -15,16 +15,19 @@ export function sanitize(raw) {
     return money(n);
   };
   const str = (v, max = 200) => String(v ?? '').slice(0, max);
-  const isoDate = (v) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw new Error('invalid');
-    return String(v);
+  const realDate = (v) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return false;
+    const [y, m, d] = String(v).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
   };
+  const isoDate = (v) => { if (!realDate(v)) throw new Error('invalid'); return String(v); };
   const month = (v) => {
-    if (!/^\d{4}-\d{2}$/.test(String(v))) throw new Error('invalid');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(v))) throw new Error('invalid');
     return String(v);
   };
   if (!Array.isArray(raw.employees) || !Array.isArray(raw.advances) || !Array.isArray(raw.payouts)) throw new Error('invalid');
-  const optDate = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")) ? v : "");
+  const optDate = (v) => (realDate(v) ? v : "");
   const employees = raw.employees.map((e) => ({
     id: str(e.id, 80) || uid(),
     name: str(e.name, 80).trim(),
@@ -41,10 +44,14 @@ export function sanitize(raw) {
     weekOff: Number.isInteger(Number(e.weekOff)) && e.weekOff !== null && e.weekOff !== '' && Number(e.weekOff) >= 0 && Number(e.weekOff) <= 6 ? Number(e.weekOff) : null,
     attendance: e.attendance === 'mark' ? 'mark' : 'auto',
     active: e.active !== false,
+    deletedAt: Number(e.deletedAt) || 0,
     salaryHistory: Array.isArray(e.salaryHistory) ? e.salaryHistory.filter((h) => h && /^\d{4}-\d{2}$/.test(h.fromMonth)).map((h) => ({ fromMonth: h.fromMonth, salary: num(h.salary ?? 0), dailyWage: num(h.dailyWage ?? 0), payType: h.payType === 'daily' ? 'daily' : 'monthly' })) : [],
   }));
   if (employees.some((e) => !e.name)) throw new Error('invalid');
   const ids = new Set(employees.map((e) => e.id));
+  if (ids.size !== employees.length) throw new Error('invalid');
+  const nids = employees.map((e) => e.nationalId).filter(Boolean);
+  if (new Set(nids).size !== nids.length) throw new Error('invalid');
   const advances = raw.advances.map((a) => {
     if (!ids.has(a.empId)) throw new Error('invalid');
     return {
@@ -72,7 +79,10 @@ export function sanitize(raw) {
       ...(p.leave !== undefined ? { leave: Math.round(num(p.leave)) } : {}),
     };
   });
-  const dateList = (v) => (Array.isArray(v) ? [...new Set(v.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort() : []);
+  if (new Set(advances.map((a) => a.id)).size !== advances.length) throw new Error('invalid');
+  if (new Set(payouts.map((x) => x.id)).size !== payouts.length) throw new Error('invalid');
+  if (new Set(payouts.map((x) => `${x.empId}_${x.month}`)).size !== payouts.length) throw new Error('invalid');
+  const dateList = (v) => (Array.isArray(v) ? [...new Set(v.filter((d) => realDate(d)))].sort() : []);
   const seenX = new Set();
   const extras = (Array.isArray(raw.extras) ? raw.extras : []).map((x) => {
     if (!ids.has(x.empId)) throw new Error('invalid');
@@ -82,7 +92,8 @@ export function sanitize(raw) {
     seenX.add(key);
     return { id: key, empId: x.empId, month: m, absentDays: Math.round(num(x.absentDays ?? 0)), leaveDays: Math.round(num(x.leaveDays ?? 0)), bonus: num(x.bonus ?? 0), absentDates: dateList(x.absentDates), presentDates: dateList(x.presentDates) };
   });
-  return { version: SCHEMA_VERSION, employees, advances, payouts, extras };
+  const audit = (Array.isArray(raw.audit) ? raw.audit : []).slice(-500).map((a) => ({ id: str(a.id, 80) || uid(), at: Number(a.at) || 0, action: str(a.action, 60), detail: str(a.detail, 200) }));
+  return { version: SCHEMA_VERSION, employees, advances, payouts, extras, audit };
 }
 
 export const backupKey = () => config.storageKey + ':backup';
@@ -134,8 +145,10 @@ export const savePrefs = (p, storage = globalThis.localStorage) => {
   }
 };
 
+const withAudit = (state, action, detail = '') => ({ ...state, audit: [...(state.audit || []), { id: uid(), at: Date.now(), action, detail: String(detail).slice(0, 200) }].slice(-500) });
+
 /** Reducer. Returns the same state object when an action is rejected. */
-export function reducer(state, action) {
+function reducerInner(state, action) {
   switch (action.type) {
     case 'replace':
       return action.data;
@@ -153,16 +166,11 @@ export function reducer(state, action) {
         employees: prev ? state.employees.map((x) => (x.id === e.id ? { ...x, ...employee } : x)) : [...state.employees, { active: true, createdAt: Date.now(), ...employee }],
       };
     }
-    case 'employee/remove': {
-      const id = action.id;
-      return {
-        ...state,
-        employees: state.employees.filter((e) => e.id !== id),
-        advances: state.advances.filter((a) => a.empId !== id),
-        payouts: state.payouts.filter((p) => p.empId !== id),
-        extras: (state.extras || []).filter((x) => x.empId !== id),
-      };
-    }
+    case 'employee/remove':
+      // Soft delete: keep advances/payouts/extras so history survives; restore from trash.
+      return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: Date.now(), active: false } : e)) };
+    case 'employee/restore':
+      return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: 0, active: true } : e)) };
     case 'advance/add': {
       const a = action.advance;
       // A month that is already paid for this employee is closed.
@@ -195,6 +203,13 @@ export function reducer(state, action) {
   }
 }
 
+export function reducer(state, action) {
+  const next = reducerInner(state, action);
+  if (next === state || action.type === 'replace') return next;
+  const detail = action.employee?.name || action.advance?.amount || action.month || action.id || '';
+  return withAudit(next, action.type, detail);
+}
+
 /** Demo data so the app can be shown to a prospect in 5 seconds. */
 export function demoData(month) {
   let n = 0;
@@ -203,6 +218,7 @@ export function demoData(month) {
   const adv = (i, day, amount, note) => ({ id: uid(), empId: employees[i].id, date: `${month}-${String(day).padStart(2, '0')}`, amount, note, createdAt: day });
   return {
     version: SCHEMA_VERSION,
+    audit: [],
     employees,
     advances: [adv(0, 3, 300, 'سلفة أسبوعية'), adv(0, 10, 300, 'سلفة أسبوعية'), adv(0, 17, 400, ''), adv(1, 5, 500, 'ظروف عائلية'), adv(1, 12, 250, ''), adv(2, 8, 200, ''), adv(2, 15, 300, 'سلفة'), adv(3, 4, 600, 'إيجار')],
     payouts: [],

@@ -27,11 +27,12 @@ describe('reducer', () => {
     s = reducer(s, { type: 'payout/add', empId: 'a', month: '2026-11', salary: 2000, amount: 2000, paidAt: '2026-11-30' });
     expect(s.payouts).toHaveLength(1);
   });
-  it('deleting an employee removes their records', () => {
+  it('deleting an employee soft-deletes and keeps their records', () => {
     let s = reducer(base(), { type: 'advance/add', advance: { id: 'x', empId: 'a', date: '2026-11-03', amount: 200 } });
     s = reducer(s, { type: 'employee/remove', id: 'a' });
-    expect(s.employees).toHaveLength(0);
-    expect(s.advances).toHaveLength(0);
+    expect(s.employees).toHaveLength(1);
+    expect(s.advances).toHaveLength(1);
+    expect(s.employees[0].deletedAt).toBeGreaterThan(0);
   });
 });
 
@@ -109,11 +110,11 @@ describe('extras (absence and incentive)', () => {
     const s0 = { ...base(), payouts: [{ id: 'p', empId: 'a', month: '2026-11', salary: 1000, amount: 1000, paidAt: '2026-11-30' }] };
     expect(reducer(s0, { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 0, bonus: 50 })).toBe(s0);
   });
-  it('survives sanitize and is removed with the employee', () => {
+  it('survives sanitize and soft delete', () => {
     let s = reducer(base(), { type: 'extra/set', empId: 'a', month: '2026-11', absentDays: 1, bonus: 10 });
     expect(sanitize(JSON.parse(JSON.stringify(s))).extras).toHaveLength(1);
     s = reducer(s, { type: 'employee/remove', id: 'a' });
-    expect(s.extras).toHaveLength(0);
+    expect(s.extras).toHaveLength(1);
   });
 });
 
@@ -138,5 +139,26 @@ describe('internal backup and csv extras', () => {
     const csv = monthCsv(summary, 'en');
     expect(csv).toContain('3100');
     expect(csv).toContain('2800');
+  });
+});
+
+describe('import validation, soft delete, audit', () => {
+  it('rejects impossible dates and duplicate payout/national id', () => {
+    const d = base();
+    expect(() => sanitize({ ...d, advances: [{ id: 'x', empId: 'a', date: '2026-02-30', amount: 10 }] })).toThrow();
+    expect(() => sanitize({ ...d, payouts: [
+      { id: 'p1', empId: 'a', month: '2026-11', salary: 1, amount: 1, paidAt: '2026-11-30' },
+      { id: 'p2', empId: 'a', month: '2026-11', salary: 1, amount: 1, paidAt: '2026-11-30' },
+    ] })).toThrow();
+    expect(() => sanitize({ ...d, employees: [...d.employees, { ...d.employees[0], id: 'b', nationalId: '12345678901234' }, { ...d.employees[0], id: 'c', nationalId: '12345678901234' }] })).toThrow();
+  });
+  it('soft delete keeps history and restore brings employee back, with audit entries', () => {
+    let st = { ...base(), advances: [{ id: 'x', empId: 'a', date: '2026-11-03', amount: 100, createdAt: 1 }] };
+    st = reducer(st, { type: 'employee/remove', id: 'a' });
+    expect(st.employees[0].deletedAt).toBeGreaterThan(0);
+    expect(st.advances).toHaveLength(1);
+    st = reducer(st, { type: 'employee/restore', id: 'a' });
+    expect(st.employees[0].deletedAt).toBe(0);
+    expect(st.audit.map((a) => a.action)).toEqual(['employee/remove', 'employee/restore']);
   });
 });

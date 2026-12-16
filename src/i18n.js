@@ -2,7 +2,7 @@
 export const dict = {
   ar: {
     dir: 'rtl', locale: 'ar-EG',
-    home: 'الرئيسية', team: 'الفريق', settings: 'الإعدادات',
+    home: 'الرئيسية', team: 'الفريق', settings: 'الإعدادات', trash: 'سلة المحذوفات', restore: 'استرجاع', auditLog: 'سجل التعديلات', trashEmpty: 'السلة فاضية.',
     month: 'الشهر', prevMonth: 'الشهر السابق', nextMonth: 'الشهر التالي', thisMonth: 'هذا الشهر',
     outOfDrawer: 'خرج من الدرج', outOfDrawerHint: 'سلف مدفوعة + باقي مرتبات مدفوعة',
     totalSalaries: 'إجمالي المرتبات', totalAdvances: 'إجمالي السلف', totalRemaining: 'الباقي بعد السلف',
@@ -16,7 +16,7 @@ export const dict = {
     closeMonth: 'قفل الشهر وتسليم الجميع', monthClosed: 'الشهر مقفول، كله اتسلم',
     confirmPay: (n, a) => `تسليم ${a} إلى ${n} وقفل الشهر؟`,
     confirmPayAll: (c, a) => `تسليم باقي المرتبات لـ ${c} موظف (${a}) وقفل الشهر؟`,
-    confirmDeleteEmp: (n) => `حذف ${n} وكل سلفه وسجلاته نهائيًا؟`,
+    confirmDeleteEmp: (n) => `نقل ${n} لسلة المحذوفات؟ سجلاته هتفضل موجودة وتقدر تسترجعه.`,
     deleteAdv: 'حذف السلفة', advDeleted: 'اتحذفت السلفة', advAdded: 'تم تسجيل السلفة', empSaved: 'تم الحفظ', empDeleted: 'تم حذف الموظف',
     paidToast: 'تم تسليم الباقي', undoneToast: 'اتلغى التسليم',
     noEmployees: 'لسه مفيش موظفين', noEmployeesHint: 'ضيف أول موظف وابدأ تسجل السلف والمرتبات.',
@@ -51,7 +51,7 @@ export const dict = {
   },
   en: {
     dir: 'ltr', locale: 'en-GB',
-    home: 'Home', team: 'Team', settings: 'Settings',
+    home: 'Home', team: 'Team', settings: 'Settings', trash: 'Trash', restore: 'Restore', auditLog: 'Audit log', trashEmpty: 'Trash is empty.',
     month: 'Month', prevMonth: 'Previous month', nextMonth: 'Next month', thisMonth: 'This month',
     outOfDrawer: 'Out of the drawer', outOfDrawerHint: 'Advances paid + remaining salaries paid',
     totalSalaries: 'Total salaries', totalAdvances: 'Total advances', totalRemaining: 'Remaining after advances',
@@ -65,7 +65,7 @@ export const dict = {
     closeMonth: 'Close month and pay everyone', monthClosed: 'Month closed, everyone is paid',
     confirmPay: (n, a) => `Pay ${a} to ${n} and close the month?`,
     confirmPayAll: (c, a) => `Pay remaining salaries to ${c} employees (${a}) and close the month?`,
-    confirmDeleteEmp: (n) => `Permanently delete ${n} with all advances and records?`,
+    confirmDeleteEmp: (n) => `Move ${n} to trash? Records stay and can be restored.`,
     deleteAdv: 'Delete advance', advDeleted: 'Advance deleted', advAdded: 'Advance logged', empSaved: 'Saved', empDeleted: 'Employee deleted',
     paidToast: 'Remaining paid', undoneToast: 'Payment undone',
     noEmployees: 'No employees yet', noEmployeesHint: 'Add your first employee to start logging advances and salaries.',

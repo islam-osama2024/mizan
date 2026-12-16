@@ -137,7 +137,7 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
 export function employeesForMonth(employees, advances, payouts, month) {
   return employees.filter(
     (e) =>
-      e.active ||
+      (e.active && !e.deletedAt) ||
       payouts.some((p) => p.empId === e.id && p.month === month) ||
       advances.some((a) => a.empId === e.id && advancePortion(a, month) > 0),
   );

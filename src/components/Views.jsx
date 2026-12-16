@@ -49,7 +49,7 @@ export function Home() {
     }
   };
 
-  if (!data.employees.length) {
+  if (!data.employees.some((e) => !e.deletedAt)) {
     return (
       <section className="empty">
         <div className="empty-art" aria-hidden="true"><Logo logo={config.logo} /></div>
@@ -383,7 +383,7 @@ export function EmployeeDetail({ id }) {
 
 export function Team() {
   const { t, data, fmt, go, openEmployee } = useApp();
-  const list = [...data.employees].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  const list = data.employees.filter((e) => !e.deletedAt).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
   return (
     <>
       <div className="section-head big-head">
