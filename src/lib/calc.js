@@ -104,7 +104,11 @@ export function employeeMonth(emp, advances, payouts, month, today = todayISO(),
   // February included -- earns the full salary.
   const overlap = employmentDaysInMonth(emp, month);
   const monthLen = dayNum(nextMonthStart(month)) - dayNum(month + '-01');
-  const prorated = daily ? fullSalary : overlap === 0 ? 0 : overlap < monthLen ? money(fullSalary * Math.min(30, days, overlap) / 30) : fullSalary;
+  // Day-count rule restored to the pre-PR #7 form: pro-rate by the counted
+  // days (inclusive of start and end, capped at the end date above). The
+  // employment-overlap bounds stay, so a month outside the employment
+  // period still earns nothing instead of a phantom full salary.
+  const prorated = daily ? fullSalary : overlap === 0 ? 0 : overlap < monthLen ? money(fullSalary * Math.min(30, days) / 30) : fullSalary;
   const allWorkingAbsent = !daily && days > 0 && absent >= Math.max(1, days - off.length);
   const bonus = money(payout?.bonus ?? ex?.bonus ?? 0);
   // Paid month breakdown stays frozen with the payout snapshot: editing the

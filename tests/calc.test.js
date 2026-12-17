@@ -355,3 +355,23 @@ describe('employment bounds (Codex PR #3 review)', () => {
     expect(m.remaining).toBe(2000);
   });
 });
+
+describe('day-count rule restored, employment bounds kept (salary 3000, Nov 2026)', () => {
+  const base = { id: 'r', name: 'r', salary: 3000, payType: 'monthly', active: true, weekOff: 5 };
+  it('starts on the 10th and leaves on the 20th: 11 counted days = 1100', () => {
+    const m = employeeMonth({ ...base, startDate: '2026-11-10', endDate: '2026-11-20' }, [], [], '2026-11', '2026-12-17', []);
+    expect(m.days).toBe(11); expect(m.salary).toBe(1100);
+  });
+  it('hired after the month starts (20th): 11 counted days = 1100, month before = 0', () => {
+    const e = { ...base, startDate: '2026-11-20' };
+    const m = employeeMonth(e, [], [], '2026-11', '2026-12-17', []);
+    expect(m.days).toBe(11); expect(m.salary).toBe(1100);
+    expect(employeeMonth(e, [], [], '2026-10', '2026-12-17', []).salary).toBe(0);
+  });
+  it('leaves before the month ends (20th, no start date): 20 counted days = 2000, month after = 0', () => {
+    const e = { ...base, endDate: '2026-11-20' };
+    const m = employeeMonth(e, [], [], '2026-11', '2026-12-17', []);
+    expect(m.days).toBe(20); expect(m.salary).toBe(2000);
+    expect(employeeMonth(e, [], [], '2026-12', '2026-12-17', []).salary).toBe(0);
+  });
+});
