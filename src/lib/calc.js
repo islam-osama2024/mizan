@@ -65,6 +65,10 @@ export const advanceMonths = (a) => {
   return Array.from({ length: n }, (_, i) => addMonths(monthOf(a.date), i));
 };
 
+/** Months an advance would deduct from that are already paid/closed. */
+export const advanceClosedMonths = (a, payouts) =>
+  advanceMonths(a).filter((m) => payoutFor(payouts, a.empId, m));
+
 /**
  * Summary of one employee for one month.
  * - Open month: computed live from salary and advances.

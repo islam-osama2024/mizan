@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Sheet, Field, Icon } from './ui.jsx';
 import { useApp } from '../context.js';
-import { parseAmount, todayISO, monthOf, payoutFor, uid, normalizeDigits, validNationalId } from '../lib/calc.js';
+import { parseAmount, todayISO, monthOf, advanceClosedMonths, uid, normalizeDigits, validNationalId } from '../lib/calc.js';
 
 export function AdvanceSheet({ empId, onClose }) {
   const { t, data, dispatch, toast, fmt, month } = useApp();
@@ -23,11 +23,12 @@ export function AdvanceSheet({ empId, onClose }) {
     if (!emp) er.emp = t.errEmployee;
     if (!(n > 0)) er.amount = t.errAmount;
     if (!date) er.date = t.errDate;
-    if (!er.emp && date && payoutFor(data.payouts, emp, monthOf(date))) er.date = t.monthLocked;
+    const inst = Math.max(1, Math.min(24, parseInt(installments, 10) || 1));
+    if (!er.emp && date && advanceClosedMonths({ empId: emp, date, installments: inst }, data.payouts).length) er.date = t.monthLocked;
     setErrs(er);
     if (Object.keys(er).length) return;
     submitted.current = true;
-    dispatch({ type: 'advance/add', advance: { id: uid(), empId: emp, date, amount: n, note: note.trim(), installments: Math.max(1, Math.min(24, parseInt(installments, 10) || 1)) } });
+    dispatch({ type: 'advance/add', advance: { id: uid(), empId: emp, date, amount: n, note: note.trim(), installments: inst } });
     toast(`${t.advAdded}: ${fmt.money(n)}`);
     onClose();
   };

@@ -1,7 +1,7 @@
 // Persistence + reducer. Data stays on the device (localStorage) and can be
 // exported/imported as a JSON backup. Swap `load`/`save` for an API later.
 import config from '../../brand.config.js';
-import { money, uid, monthOf, payoutFor, todayISO, advanceMonths } from './calc.js';
+import { money, uid, monthOf, payoutFor, todayISO, advanceClosedMonths } from './calc.js';
 
 export const SCHEMA_VERSION = 1;
 export const emptyData = () => ({ version: SCHEMA_VERSION, employees: [], advances: [], payouts: [], extras: [], audit: [] });
@@ -178,12 +178,12 @@ function reducerInner(state, action) {
       const a = action.advance;
       // A month that is already paid for this employee is closed.
       if (state.advances.some((x) => x.id === a.id)) return state;
-      if (advanceMonths(a).some((m) => payoutFor(state.payouts, a.empId, m))) return state;
+      if (advanceClosedMonths(a, state.payouts).length) return state;
       return { ...state, advances: [...state.advances, { createdAt: Date.now(), note: '', installments: 1, ...a }] };
     }
     case 'advance/remove': {
       const adv = state.advances.find((a) => a.id === action.id);
-      if (!adv || advanceMonths(adv).some((m) => payoutFor(state.payouts, adv.empId, m))) return state;
+      if (!adv || advanceClosedMonths(adv, state.payouts).length) return state;
       return { ...state, advances: state.advances.filter((a) => a.id !== action.id) };
     }
     case 'payout/add': {
