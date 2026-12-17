@@ -1,6 +1,6 @@
 import { dict } from '../i18n.js';
 
-const cell = (v) => {
+export const cell = (v) => {
   let s = String(v ?? '');
   // Neutralise spreadsheet formula injection
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;

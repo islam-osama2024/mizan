@@ -3,7 +3,8 @@ import { setupLock, verifyLock, removeLock } from '../lib/lock.js';
 import { cloudEnabled, signOut } from '../lib/cloud.js';
 import { Field, Icon, Logo, Wordmark } from './ui.jsx';
 import { useApp } from '../context.js';
-import { sanitize, emptyData } from '../lib/store.js';
+import { emptyData } from '../lib/store.js';
+import { makeBackup, parseBackup, fullCsv } from '../lib/backup.js';
 import { monthSummary, todayISO } from '../lib/calc.js';
 import { monthCsv } from '../lib/csv.js';
 
@@ -19,10 +20,11 @@ function download(name, text, type) {
 }
 
 export default function Settings() {
-  const { t, lang, setLang, cloudState, setLocalOnly, prefs, setTheme, setShopName, data, dispatch, toast, confirm, month, installPrompt, doInstall, config } = useApp();
+  const { t, lang, setLang, cloudState, setLocalOnly, prefs, setTheme, setShopName, applyPrefs, data, dispatch, toast, confirm, month, installPrompt, doInstall, config } = useApp();
   const file = useRef(null);
 
-  const exportJson = () => download(`${config.storageKey}-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  const exportJson = () => download(`${config.storageKey}-backup-${todayISO()}.json`, JSON.stringify(makeBackup(data, prefs), null, 2), 'application/json');
+  const exportFullCsv = () => download(`mizan-all-data-${todayISO()}.csv`, fullCsv(data), 'text/csv;charset=utf-8');
   const exportCsv = () => download(`report-${month}.csv`, monthCsv(monthSummary(data.employees, data.advances, data.payouts, month, todayISO(), data.extras), lang), 'text/csv;charset=utf-8');
 
   const onFile = async (e) => {
@@ -32,13 +34,14 @@ export default function Settings() {
     let parsed;
     try {
       if (f.size > 5_000_000) throw new Error('big');
-      parsed = sanitize(JSON.parse(await f.text()));
+      parsed = parseBackup(await f.text());
     } catch {
       toast(t.importFail, { kind: 'error' });
       return;
     }
     if (await confirm(t.importConfirm + (cloudState.user ? ' ' + t.importCloudNote : ''), { danger: true, label: t.importJson })) {
-      dispatch({ type: 'replace', data: parsed });
+      dispatch({ type: 'replace', data: parsed.data });
+      if (parsed.prefs) applyPrefs(parsed.prefs);
       toast(t.importOk);
     }
   };
@@ -95,6 +98,7 @@ export default function Settings() {
         <div className="stack">
           <button className="btn ghost" onClick={exportJson}><Icon name="download" size={18} /> {t.exportJson}</button>
           <button className="btn ghost" onClick={() => file.current?.click()}><Icon name="upload" size={18} /> {t.importJson}</button>
+          <button className="btn ghost" onClick={exportFullCsv}><Icon name="download" size={18} /> {t.exportFullCsv}</button>
           <button className="btn ghost" onClick={exportCsv}><Icon name="download" size={18} /> {t.exportCsv}</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={onFile} aria-label={t.importJson} />
         </div>
