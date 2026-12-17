@@ -22,7 +22,8 @@ export function makeBackup(data, prefs, exportedAt = new Date().toISOString()) {
     version: 1,
     exportedAt,
     // Lenient duplicates so exporting never fails on data the app itself
-    // is already holding; import below stays strict.
+    // is already holding; import below is equally lenient so a backup the
+    // app produced can always be restored.
     data: sanitize(data, { lenientDuplicates: true }),
     prefs: sanitizePrefs(prefs),
   };
@@ -31,11 +32,14 @@ export function makeBackup(data, prefs, exportedAt = new Date().toISOString()) {
 /** Parse an exported backup file. Returns { data, prefs|null }. */
 export function parseBackup(text) {
   const raw = JSON.parse(text);
+  // Lenient only about duplicate national IDs: the app can already hold
+  // them (legacy/cloud data), export allows them, so restore must too.
+  // Every other check (impossible dates, duplicate payout/id) stays strict.
   if (raw && typeof raw === 'object' && raw.kind === BACKUP_KIND && raw.data) {
-    return { data: sanitize(raw.data), prefs: sanitizePrefs(raw.prefs) };
+    return { data: sanitize(raw.data, { lenientDuplicates: true }), prefs: sanitizePrefs(raw.prefs) };
   }
   // Legacy backup: the raw data object exported by older versions.
-  return { data: sanitize(raw), prefs: null };
+  return { data: sanitize(raw, { lenientDuplicates: true }), prefs: null };
 }
 
 const row = (values) => values.map(cell).join(',');

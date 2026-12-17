@@ -51,6 +51,17 @@ describe('full JSON backup', () => {
     expect(employeeMonth(restored.data.employees[0], restored.data.advances, [], '2026-11', '2026-11-29', []).remaining).toBe(2500);
   });
 
+  it('round-trips duplicate national IDs the app itself exported', () => {
+    const data = full();
+    data.employees[1].nationalId = data.employees[0].nationalId;
+    const file = JSON.stringify(makeBackup(data, prefs));
+    const restored = parseBackup(file);
+    expect(restored.data).toEqual(data);
+    expect(restored.data.employees.map((e) => e.nationalId)).toEqual(['29901010123456', '29901010123456']);
+    // Legacy raw backups with the same duplicate restore too.
+    expect(parseBackup(JSON.stringify(data)).data).toEqual(data);
+  });
+
   it('rejects invalid files and invalid records inside an envelope', () => {
     expect(() => parseBackup('{oops')).toThrow();
     expect(() => parseBackup(JSON.stringify({ kind: BACKUP_KIND, data: { employees: [] } }))).toThrow();
