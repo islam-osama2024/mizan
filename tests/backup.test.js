@@ -83,6 +83,8 @@ describe('full CSV export', () => {
     expect(csv).toContain('"2026-10"');
     expect(csv).toContain('"advance/add"');
     expect(csv).toContain('"123"'); // soft-deleted employee kept, with deletedAt
+    expect(csv).toContain('"wasActive"');
+    expect(csv).toContain('"123","true"'); // restore knows he was active before deletion
     expect(csv).toContain('salaryHistory');
   });
 

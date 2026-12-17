@@ -50,9 +50,9 @@ export function fullCsv(data) {
   const nameOf = (id) => d.employees.find((e) => e.id === id)?.name || '';
   const lines = [];
   lines.push(row(['section', 'employees']));
-  lines.push(row(['id', 'name', 'role', 'phone', 'address', 'nationalId', 'startDate', 'endDate', 'salary', 'payType', 'dailyWage', 'weekOff', 'attendance', 'active', 'deletedAt', 'salaryHistory']));
+  lines.push(row(['id', 'name', 'role', 'phone', 'address', 'nationalId', 'startDate', 'endDate', 'salary', 'payType', 'dailyWage', 'weekOff', 'attendance', 'active', 'deletedAt', 'wasActive', 'salaryHistory']));
   for (const e of d.employees) {
-    lines.push(row([e.id, e.name, e.role, e.phone, e.address, e.nationalId, e.startDate, e.endDate, e.salary, e.payType, e.dailyWage, e.weekOff ?? '', e.attendance, e.active, e.deletedAt || '', JSON.stringify(e.salaryHistory)]));
+    lines.push(row([e.id, e.name, e.role, e.phone, e.address, e.nationalId, e.startDate, e.endDate, e.salary, e.payType, e.dailyWage, e.weekOff ?? '', e.attendance, e.active, e.deletedAt || '', e.wasActive !== false, JSON.stringify(e.salaryHistory)]));
   }
   lines.push(row(['section', 'advances']));
   lines.push(row(['id', 'empId', 'employee', 'date', 'amount', 'installments', 'note', 'createdAt']));
