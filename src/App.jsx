@@ -142,6 +142,7 @@ export default function App() {
   const setLocalOnly = (v) => { const p = { ...prefs, localOnly: v }; setPrefs(p); savePrefs(p); };
   const setTheme = (th) => { const p = { ...prefs, theme: th }; setPrefs(p); savePrefs(p); };
   const setShopName = (v) => { const p = { ...prefs, shopName: v }; setPrefs(p); savePrefs(p); };
+  const applyPrefs = (patch) => { const p = { ...prefs, ...patch }; setPrefs(p); savePrefs(p); };
 
   const toast = useCallback((text, opts = {}) => {
     const id = Math.random().toString(36).slice(2);
@@ -157,7 +158,7 @@ export default function App() {
   const [, bump] = useState(0);
   const ctx = {
     lockEnabled, refreshLock: () => { bump((n) => n + 1); setUnlocked(isUnlocked()); }, lockNow: () => { relock(); setUnlocked(false); },
-    cloudState, setLocalOnly, t, lang, fmt, data, dispatch, month, setMonth, go, toast, confirm, prefs, setLang, setTheme, setShopName, config,
+    cloudState, setLocalOnly, t, lang, fmt, data, dispatch, month, setMonth, go, toast, confirm, prefs, setLang, setTheme, setShopName, applyPrefs, config,
     installPrompt,
     doInstall: async () => { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); },
     openAdvance: (id) => setSheet({ kind: 'adv', id }),
