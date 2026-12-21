@@ -25,3 +25,7 @@ export const verifyLock = async (user, pw) => {
 };
 export const relock = () => sessionStorage.removeItem(SESSION);
 export const removeLock = () => { localStorage.removeItem(KEY); sessionStorage.removeItem(SESSION); };
+// Recovery for a forgotten lock password: prove ownership by signing
+// in to the Firebase account; the lock is removed only after that
+// sign-in succeeds, so a failed attempt leaves the lock in place.
+export const recoverLock = async (signInFn) => { await signInFn(); removeLock(); };
