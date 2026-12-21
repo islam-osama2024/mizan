@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import config from '../brand.config.js';
+import billing from './billing.config.js';
 import { dict } from './i18n.js';
 import { AppCtx } from './context.js';
 import { load, save, reducer, loadPrefs, savePrefs, demoData } from './lib/store.js';
@@ -10,11 +11,13 @@ import { Home, EmployeeDetail, Team } from './components/Views.jsx';
 import { AdvanceSheet, EmployeeSheet } from './components/Sheets.jsx';
 import Settings from './components/Settings.jsx';
 import AuthScreen from './components/Auth.jsx';
+import { UpgradeScreen } from './components/Subscription.jsx';
 import Report from './components/Report.jsx';
 import LockScreen from './components/Lock.jsx';
 import { lockEnabled, isUnlocked, relock } from './lib/lock.js';
 import * as cloud from './lib/cloud.js';
 import { emptyMirror, mirrorFromData, diff, applyChanges, dataFromMirror, mergeFirstConnect } from './lib/sync.js';
+import { resolvePlan, makeTrialRecord, loadMirror, saveMirror, canAddEmployee } from './lib/subscription.js';
 
 const parseHash = () => {
   const h = (location.hash || '#/').slice(1);
@@ -23,6 +26,8 @@ const parseHash = () => {
   if (h === '/report') return { name: 'report' };
   if (h === '/team') return { name: 'team' };
   if (h === '/settings') return { name: 'settings' };
+  if (h === '/upgrade') return { name: 'upgrade' };
+  if (h === '/auth') return { name: 'auth' };
   return { name: 'home' };
 };
 
@@ -46,6 +51,67 @@ export default function App() {
   prefsRef.current = prefs;
   const mainRef = useRef(null);
 
+  // ---- subscription -------------------------------------------------
+  // The app is fully usable signed-out on the free tier. Signing in
+  // auto-starts a 14-day trial (full features + sync); paid plans keep
+  // sync on; expiry falls back to free without touching local data.
+  const [sub, setSub] = useState({ uid: null, record: null, loaded: false });
+  const [subMirror] = useState(loadMirror);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const uid = cloudState.user?.uid;
+  const userEmail = cloudState.user?.email;
+  const subRecord = uid
+    ? (sub.uid === uid && sub.loaded ? sub.record : subMirror?.uid === uid ? subMirror.record : null)
+    : null;
+  const plan = resolvePlan(subRecord, nowTick);
+  const planRef = useRef(plan);
+  planRef.current = plan;
+  // Cloud sync runs only on trial/paid plans.
+  const syncUid = plan.canSync ? uid : null;
+
+  useEffect(() => {
+    if (!cloud.cloudEnabled || !uid) {
+      setSub({ uid: null, record: null, loaded: false });
+      return;
+    }
+    let dead = false;
+    let un;
+    let trialTried = false;
+    const startTrial = async () => {
+      if (trialTried || dead) return;
+      trialTried = true;
+      try { await cloud.createTrial(uid, makeTrialRecord(userEmail)); } catch { /* exists already, or rules pending */ }
+    };
+    // Server-confirmed absence is the safe moment to auto-start the
+    // trial; a cache-only null must never overwrite a paid record.
+    cloud.getSubscription(uid, { server: true })
+      .then(async (record) => {
+        if (dead) return;
+        if (!record) {
+          await startTrial();
+          record = await cloud.getSubscription(uid).catch(() => null);
+        }
+        if (dead) return;
+        setSub({ uid, record, loaded: true });
+        if (record) saveMirror(uid, record);
+      })
+      .catch(() => { /* offline: the watcher below delivers when back */ });
+    cloud.watchSubscription(uid, (record, meta) => {
+      if (dead) return;
+      if (!record && !meta.fromCache && !meta.pending) startTrial();
+      setSub({ uid, record, loaded: true });
+      if (record) saveMirror(uid, record);
+    }, () => {}).then((u) => { if (dead) u(); else un = u; }).catch(() => {});
+    return () => { dead = true; un?.(); };
+    // userEmail is stable per uid; uid is the real dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid]);
+
   // ---- cloud sync -------------------------------------------------
   useEffect(() => {
     if (!cloud.cloudEnabled) return;
@@ -58,16 +124,15 @@ export default function App() {
     return () => { cancelled = true; off?.(); };
   }, []);
 
-  const uid = cloudState.user?.uid;
   useEffect(() => {
-    if (!uid) return;
+    if (!syncUid) return;
     let un;
     let dead = false;
     ready.current = false;
     mirror.current = emptyMirror();
     const sync = (meta) => setCloudState((s) => ({ ...s, sync: meta.pending ? (navigator.onLine ? 'syncing' : 'offline') : meta.fromCache && !navigator.onLine ? 'offline' : 'synced' }));
     cloud.listen(
-      uid,
+      syncUid,
       (changes, meta) => {
         mirror.current = applyChanges(mirror.current, changes);
         sync(meta);
@@ -77,25 +142,25 @@ export default function App() {
         ready.current = true;
         const cloudData = dataFromMirror(mirror.current);
         const p = prefsRef.current;
-        const next = p.syncedUid === uid ? cloudData : mergeFirstConnect(cloudData, dataRef.current);
-        if (p.syncedUid !== uid) { const np = { ...p, syncedUid: uid }; setPrefs(np); savePrefs(np); }
+        const next = p.syncedUid === syncUid ? cloudData : mergeFirstConnect(cloudData, dataRef.current);
+        if (p.syncedUid !== syncUid) { const np = { ...p, syncedUid: syncUid }; setPrefs(np); savePrefs(np); }
         dispatch({ type: 'replace', data: next });
       },
       () => setCloudState((s) => ({ ...s, sync: 'error' })),
     ).then((u) => { if (dead) u(); else un = u; }).catch(() => setCloudState((s) => ({ ...s, sync: 'error' })));
-    return () => { dead = true; un?.(); };
-  }, [uid]);
+    return () => { dead = true; ready.current = false; un?.(); };
+  }, [syncUid]);
 
   // push local changes to the cloud
   useEffect(() => {
-    if (!uid || !ready.current) return;
+    if (!syncUid || !ready.current) return;
     const { sets, deletes } = diff(mirror.current, data);
     if (!sets.length && !deletes.length) return;
     for (const s of sets) mirror.current[s.col][s.id] = s.obj;
     for (const d of deletes) delete mirror.current[d.col][d.id];
     setCloudState((s) => ({ ...s, sync: 'syncing' }));
-    cloud.write(uid, sets, deletes).then(() => setCloudState((s) => ({ ...s, sync: navigator.onLine ? 'synced' : 'offline' }))).catch(() => setCloudState((s) => ({ ...s, sync: 'error' })));
-  }, [data, uid]);
+    cloud.write(syncUid, sets, deletes).then(() => setCloudState((s) => ({ ...s, sync: navigator.onLine ? 'synced' : 'offline' }))).catch(() => setCloudState((s) => ({ ...s, sync: 'error' })));
+  }, [data, syncUid]);
 
   const [sysDark, setSysDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
   useEffect(() => {
@@ -144,6 +209,11 @@ export default function App() {
   const setShopName = (v) => { const p = { ...prefs, shopName: v }; setPrefs(p); savePrefs(p); };
   const applyPrefs = (patch) => { const p = { ...prefs, ...patch }; setPrefs(p); savePrefs(p); };
 
+  // Already signed in? The auth screen has nothing to do.
+  useEffect(() => {
+    if (route.name === 'auth' && cloudState.user) go('/settings');
+  }, [route.name, cloudState.user, go]);
+
   const toast = useCallback((text, opts = {}) => {
     const id = Math.random().toString(36).slice(2);
     setToasts((x) => [...x.slice(-2), { id, text, ...opts }]);
@@ -154,22 +224,39 @@ export default function App() {
   const confirm = useCallback((text, o = {}) => new Promise((res) => setDialog({ text, ...o, res })), []);
   const closeDialog = (v) => { dialog.res(v); setDialog(null); };
 
+  // Every employee-adding action carries the plan cap into the reducer.
+  const dispatchCapped = useCallback((action) => {
+    if (action.type === 'employee/save' || action.type === 'employee/restore') {
+      dispatch({ ...action, employeeCap: planRef.current.employeeCap });
+    } else {
+      dispatch(action);
+    }
+  }, []);
+
   const [unlocked, setUnlocked] = useState(isUnlocked());
   const [, bump] = useState(0);
+  const syncStatus = uid && !plan.canSync ? 'paused' : cloudState.sync;
   const ctx = {
     lockEnabled, refreshLock: () => { bump((n) => n + 1); setUnlocked(isUnlocked()); }, lockNow: () => { relock(); setUnlocked(false); },
-    cloudState, setLocalOnly, t, lang, fmt, data, dispatch, month, setMonth, go, toast, confirm, prefs, setLang, setTheme, setShopName, applyPrefs, config,
+    cloudState: { ...cloudState, sync: syncStatus }, setLocalOnly, t, lang, fmt, data, dispatch: dispatchCapped, month, setMonth, go, toast, confirm, prefs, setLang, setTheme, setShopName, applyPrefs, config,
+    plan, subscription: subRecord,
     installPrompt,
     doInstall: async () => { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); },
     openAdvance: (id) => setSheet({ kind: 'adv', id }),
-    openEmployee: (id) => setSheet({ kind: 'emp', id }),
+    openEmployee: (id) => {
+      if (!id && !canAddEmployee(plan, data.employees)) {
+        toast(t.capReached(billing.freeEmployeeCap));
+        go('/upgrade');
+        return;
+      }
+      setSheet({ kind: 'emp', id });
+    },
     loadDemo: () => dispatch({ type: 'replace', data: demoData(month) }),
   };
 
   const locked = lockEnabled() && !unlocked;
-  const needAuth = cloud.cloudEnabled && !prefs.localOnly && !cloudState.user;
-  const tab = route.name === 'emp' ? 'home' : route.name;
-  const canAdd = !locked && !needAuth && data.employees.length > 0 && (route.name === 'home');
+  const tab = route.name === 'emp' ? 'home' : route.name === 'upgrade' || route.name === 'auth' ? 'settings' : route.name;
+  const canAdd = !locked && data.employees.length > 0 && (route.name === 'home');
   const logo = <Logo logo={config.logo} />;
 
   return (
@@ -183,7 +270,7 @@ export default function App() {
           <span className="brand-text"><Wordmark config={config} /><small>{prefs.shopName || config.businessName[lang]} · {config.tagline[lang]}</small></span>
         </div>
         <div className="appbar-actions">
-          {cloudState.user && <span className={`sync-dot ${cloudState.sync}`} title={t.syncStatus[cloudState.sync]} role="img" aria-label={t.syncStatus[cloudState.sync]} />}
+          {cloudState.user && <span className={`sync-dot ${syncStatus}`} title={t.syncStatus[syncStatus]} role="img" aria-label={t.syncStatus[syncStatus]} />}
           <button className="icon-btn on-dark" onClick={() => setTheme(isDark ? 'light' : 'dark')} aria-label={t.toggleTheme} aria-pressed={isDark}>
             <Icon name={isDark ? 'sun' : 'moon'} size={20} />
           </button>
@@ -193,14 +280,15 @@ export default function App() {
       {!storageOk && <div className="banner" role="alert"><Icon name="alert" size={18} /> {t.storageFail}</div>}
 
       <main id="main" tabIndex={-1} ref={mainRef}>
-        <div className="page" key={needAuth ? 'auth' : route.name + (route.id || '')}>
+        <div className="page" key={route.name + (route.id || '')}>
         {locked && <LockScreen onUnlock={() => setUnlocked(true)} />}
-        {!locked && needAuth && (cloudState.phase === 'loading' ? <div className="splash" role="status" aria-busy="true"><i /></div> : <AuthScreen />)}
-        {!locked && !needAuth && route.name === 'home' && <Home />}
-        {!locked && !needAuth && route.name === 'emp' && <EmployeeDetail id={route.id} />}
-        {!locked && !needAuth && route.name === 'report' && <Report />}
-        {!locked && !needAuth && route.name === 'team' && <Team />}
-        {!locked && !needAuth && route.name === 'settings' && <Settings />}
+        {!locked && route.name === 'home' && <Home />}
+        {!locked && route.name === 'emp' && <EmployeeDetail id={route.id} />}
+        {!locked && route.name === 'report' && <Report />}
+        {!locked && route.name === 'team' && <Team />}
+        {!locked && route.name === 'settings' && <Settings />}
+        {!locked && route.name === 'upgrade' && <UpgradeScreen />}
+        {!locked && route.name === 'auth' && (cloudState.phase === 'loading' ? <div className="splash" role="status" aria-busy="true"><i /></div> : <AuthScreen />)}
         </div>
       </main>
 
