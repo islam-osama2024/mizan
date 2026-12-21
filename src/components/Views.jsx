@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Chevron, Logo, CountUp, Field } from './ui.jsx';
+import { PlanBanner } from './Subscription.jsx';
 import { useApp } from '../context.js';
 import { renderPayslip, sharePayslip } from '../lib/payslip.js';
 import { monthSummary, employeeMonth, addMonths, monthOf, todayISO, payoutFor, daysWorked, parseAmount, isWeekOff } from '../lib/calc.js';
@@ -51,20 +52,24 @@ export function Home() {
 
   if (!data.employees.some((e) => !e.deletedAt)) {
     return (
-      <section className="empty">
-        <div className="empty-art" aria-hidden="true"><Logo logo={config.logo} /></div>
-        <h2>{t.noEmployees}</h2>
-        <p>{t.noEmployeesHint}</p>
-        <div className="stack">
-          <button className="btn primary" onClick={() => openEmployee(null)}><Icon name="plus" size={18} /> {t.addEmployee}</button>
-          {config.allowDemoData && <button className="btn ghost" onClick={loadDemo}>{t.loadDemo}</button>}
-        </div>
-      </section>
+      <>
+        <PlanBanner />
+        <section className="empty">
+          <div className="empty-art" aria-hidden="true"><Logo logo={config.logo} /></div>
+          <h2>{t.noEmployees}</h2>
+          <p>{t.noEmployeesHint}</p>
+          <div className="stack">
+            <button className="btn primary" onClick={() => openEmployee(null)}><Icon name="plus" size={18} /> {t.addEmployee}</button>
+            {config.allowDemoData && <button className="btn ghost" onClick={loadDemo}>{t.loadDemo}</button>}
+          </div>
+        </section>
+      </>
     );
   }
 
   return (
     <>
+      <PlanBanner />
       <div className="layout"><div className="col-a">
       <MonthBar />
       <section className="hero" aria-label={t.outOfDrawer}>

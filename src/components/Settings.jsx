@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
+import billing from '../billing.config.js';
 import { setupLock, verifyLock, removeLock } from '../lib/lock.js';
 import { cloudEnabled, signOut } from '../lib/cloud.js';
+import { canAddEmployee } from '../lib/subscription.js';
 import { Field, Icon, Logo, Wordmark } from './ui.jsx';
+import { PlanPanel, AdminPanel } from './Subscription.jsx';
 import { useApp } from '../context.js';
 import { emptyData } from '../lib/store.js';
 import { makeBackup, parseBackup, fullCsv } from '../lib/backup.js';
@@ -20,7 +23,7 @@ function download(name, text, type) {
 }
 
 export default function Settings() {
-  const { t, lang, setLang, cloudState, setLocalOnly, prefs, setTheme, setShopName, applyPrefs, data, dispatch, toast, confirm, month, installPrompt, doInstall, config } = useApp();
+  const { t, lang, setLang, cloudState, prefs, setTheme, setShopName, applyPrefs, data, dispatch, toast, confirm, month, installPrompt, doInstall, config, plan, go } = useApp();
   const file = useRef(null);
 
   const exportJson = () => download(`${config.storageKey}-backup-${todayISO()}.json`, JSON.stringify(makeBackup(data, prefs), null, 2), 'application/json');
@@ -73,8 +76,11 @@ export default function Settings() {
             <button className="btn ghost" onClick={signOut}>{t.signOut}</button>
           </>
         )}
-        {cloudEnabled && !cloudState.user && <button className="btn primary" onClick={() => setLocalOnly(false)}>{t.useCloud}</button>}
+        {cloudEnabled && !cloudState.user && <button className="btn primary" onClick={() => go('/auth')}>{t.useCloud}</button>}
       </section>
+
+      <PlanPanel />
+      <AdminPanel />
 
       <section className="panel">
         <Field label={t.shopName} id="s-shop"><input id="s-shop" maxLength={80} value={prefs.shopName || ''} placeholder={config.businessName[lang]} onChange={(e) => setShopName(e.target.value)} /></Field>
@@ -107,7 +113,10 @@ export default function Settings() {
       <section className="panel">
         <h2>{t.trash}</h2>
         {data.employees.filter((e) => e.deletedAt).length === 0 ? <p className="muted">{t.trashEmpty}</p> : data.employees.filter((e) => e.deletedAt).map((e) => (
-          <div key={e.id} className="row-actions"><span>{e.name}</span><button className="btn ghost" onClick={() => dispatch({ type: 'employee/restore', id: e.id })}>{t.restore}</button></div>
+          <div key={e.id} className="row-actions"><span>{e.name}</span><button className="btn ghost" onClick={() => {
+            if (e.wasActive !== false && !canAddEmployee(plan, data.employees)) { toast(t.capReached(billing.freeEmployeeCap)); go('/upgrade'); return; }
+            dispatch({ type: 'employee/restore', id: e.id });
+          }}>{t.restore}</button></div>
         ))}
         <h2>{t.auditLog}</h2>
         {(data.audit || []).slice(-20).reverse().map((a) => <p key={a.id} className="muted small">{new Date(a.at).toLocaleString()} · {a.action} {a.detail}</p>)}
