@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Field, Icon, Logo, Wordmark } from './ui.jsx';
 import { useApp } from '../context.js';
-import { verifyLock, recoverLock } from '../lib/lock.js';
+import { verifyLock, recoverLock, biometricsAvailable, biometricRegistered, unlockWithBiometric } from '../lib/lock.js';
 import * as cloud from '../lib/cloud.js';
 
-// Device-lock screen. Normal path: username + lock password.
-// Recovery path ("forgot the lock password?"): sign in with the
-// Firebase account (Google or email) to prove ownership; on success
-// the device lock is removed and the user enters signed in.
+// Device-lock screen. Paths in: biometric (fingerprint/Face ID, when
+// registered on this device), username + lock password, or recovery
+// ("forgot the lock password?") — sign in with the owner's Firebase
+// account to prove ownership; on success the device lock is removed
+// and the user enters signed in. While this screen is up, App pauses
+// cloud sync and trial auto-start.
 export default function LockScreen({ onUnlock }) {
   const { t, config, toast } = useApp();
   const [mode, setMode] = useState('unlock'); // 'unlock' | 'recover'
@@ -18,6 +20,15 @@ export default function LockScreen({ onUnlock }) {
   const [err, setErr] = useState('');
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState(false);
+  const [bio, setBio] = useState(false);
+
+  useEffect(() => {
+    let dead = false;
+    if (biometricRegistered()) {
+      biometricsAvailable().then((ok) => { if (!dead) setBio(ok); }).catch(() => {});
+    }
+    return () => { dead = true; };
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
@@ -26,14 +37,25 @@ export default function LockScreen({ onUnlock }) {
     if (ok) onUnlock(); else setErr(t.lockWrong);
   };
 
+  const unlockBio = async () => {
+    setBusy(true); setErr('');
+    try {
+      if (await unlockWithBiometric()) { onUnlock(); return; }
+      setErr(t.lockBioFail);
+    } catch {
+      setErr(t.lockBioFail);
+    }
+    setBusy(false);
+  };
+
   const recover = async (signInFn) => {
     setBusy(true); setErr('');
     try {
-      await recoverLock(signInFn);
+      await recoverLock(signInFn, cloud.signOut);
       toast(t.lockRecoverDone);
       onUnlock();
     } catch (e) {
-      setErr(t.authErr[e?.code] || t.authErr.default);
+      setErr(e?.code === 'lock/owner-mismatch' ? t.lockRecoverOwnerMismatch : (t.authErr[e?.code] || t.authErr.default));
     }
     setBusy(false);
   };
@@ -56,6 +78,14 @@ export default function LockScreen({ onUnlock }) {
         {mode === 'unlock' ? (
           <>
             <p className="muted"><b>{t.lockTitle}</b></p>
+            {bio && (
+              <>
+                <button type="button" className="btn primary wide0" disabled={busy} onClick={unlockBio}>
+                  <Icon name="shield" size={18} /> {t.lockBioUnlock}
+                </button>
+                <div className="or"><span>{t.or}</span></div>
+              </>
+            )}
             <form onSubmit={submit} noValidate>
               <Field label={t.username} id="l-user"><input id="l-user" autoComplete="username" dir="ltr" autoCapitalize="none" value={user} onChange={(e) => setUser(e.target.value)} /></Field>
               <Field label={t.password} id="l-pw"><input id="l-pw" type="password" autoComplete="current-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>

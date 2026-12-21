@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import billing from '../billing.config.js';
-import { setupLock, verifyLock, removeLock } from '../lib/lock.js';
+import { setupLock, verifyLock, removeLock, lockInfo, bindLockOwner, biometricsAvailable, registerBiometric, removeBiometric } from '../lib/lock.js';
 import { cloudEnabled, signOut } from '../lib/cloud.js';
 import { canAddEmployee } from '../lib/subscription.js';
 import { Field, Icon, Logo, Wordmark } from './ui.jsx';
@@ -141,23 +141,44 @@ export default function Settings() {
 }
 
 function LockPanel() {
-  const { t, toast, lockEnabled, refreshLock, lockNow } = useApp();
+  const { t, toast, lockEnabled, refreshLock, lockNow, cloudState } = useApp();
   const [user, setUser] = useState('');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
+  const [bioAvail, setBioAvail] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [, bump] = useState(0);
   const on = lockEnabled();
+  const info = on ? lockInfo() : null;
+  const acct = cloudState.user;
+
+  useEffect(() => {
+    let dead = false;
+    biometricsAvailable().then((ok) => { if (!dead) setBioAvail(ok); }).catch(() => {});
+    return () => { dead = true; };
+  }, []);
+
+  const refresh = () => { bump((n) => n + 1); refreshLock(); };
   const enable = async (e) => {
     e.preventDefault();
     if (!user.trim()) return setErr(t.errUser);
     if (pw.length < 6) return setErr(t.errPassword);
-    await setupLock(user, pw); setUser(''); setPw(''); setErr(''); refreshLock(); toast(t.lockSaved);
+    await setupLock(user, pw, acct); setUser(''); setPw(''); setErr(''); refresh(); toast(t.lockSaved);
   };
   const disable = async () => {
     const p = window.prompt(t.password);
     if (p === null) return;
     const u = window.prompt(t.username);
-    if (u !== null && (await verifyLock(u, p))) { removeLock(); refreshLock(); } else toast(t.lockWrong);
+    if (u !== null && (await verifyLock(u, p))) { removeLock(); refresh(); } else toast(t.lockWrong);
   };
+  const bind = () => { if (bindLockOwner(acct)) { refresh(); toast(t.lockBoundDone); } };
+  const bioOn = async () => {
+    setBusy(true);
+    try { await registerBiometric(); refresh(); toast(t.lockBioSaved); }
+    catch { toast(t.lockBioFail, { kind: 'error' }); }
+    setBusy(false);
+  };
+  const bioOff = () => { removeBiometric(); refresh(); toast(t.lockBioRemoved); };
   return (
     <section className="panel">
       <h2>{t.lockSection}</h2>
@@ -165,6 +186,22 @@ function LockPanel() {
       {on ? (
         <div className="stack">
           <p><Icon name="lock" size={16} /> {t.lockOn}</p>
+          {info?.ownerEmail
+            ? <p className="muted">{t.lockBoundTo(info.ownerEmail)}</p>
+            : acct && <button className="btn ghost" onClick={bind}>{t.lockBind}</button>}
+          {(bioAvail || info?.biometric) && (
+            info?.biometric ? (
+              <>
+                <p><Icon name="shield" size={16} /> {t.lockBioOn}</p>
+                <button className="btn ghost" disabled={busy} onClick={bioOff}>{t.lockBioOff}</button>
+              </>
+            ) : (
+              <>
+                <p className="muted">{t.lockBioHint}</p>
+                <button className="btn ghost" disabled={busy} onClick={bioOn}>{t.lockBioEnable}</button>
+              </>
+            )
+          )}
           <button className="btn ghost" onClick={lockNow}>{t.lockNow}</button>
           <button className="btn ghost" onClick={disable}>{t.lockOff}</button>
         </div>
