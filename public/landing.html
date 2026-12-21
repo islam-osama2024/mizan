@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e4a2e" />
+    <title>ميزان | رواتب وسلف الموظفين — جرّب 14 يوم مجانًا</title>
+    <meta name="description" content="ميزان: برنامج عربي لمتابعة رواتب الموظفين والسلف والحضور. حساب المرتبات والسلف والغياب آليًا، تقارير شهرية وكشف راتب لكل موظف، يشتغل على الموبايل والكمبيوتر. تجربة مجانية 14 يوم." />
+    <link rel="icon" href="icons/icon-192.png" type="image/png" />
+    <link rel="canonical" href="https://islam-osama2024.github.io/mizan/landing.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ميزان | Mizan" />
+    <meta property="og:locale" content="ar_EG" />
+    <meta property="og:title" content="ميزان | رواتب وسلف الموظفين" />
+    <meta property="og:description" content="رواتب وسلف وحضور الموظفين في مكان واحد. تجربة مجانية 14 يوم، بدون بطاقة ائتمان." />
+    <meta property="og:url" content="https://islam-osama2024.github.io/mizan/landing.html" />
+    <meta property="og:image" content="https://islam-osama2024.github.io/mizan/og-mizan.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --primary: #1b7a4b; --primary-dark: #0e4a2e; --accent: #c9982f;
+        --bg: #f5f1e6; --ink: #13241b; --surface: #fffdf7; --muted: #5d6b62;
+        --line: rgba(19, 36, 27, 0.12);
+        --shadow: 0 1px 2px rgba(14, 40, 26, 0.06), 0 12px 32px rgba(14, 40, 26, 0.10);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        line-height: 1.6; font-size: 17px;
+      }
+      .wrap { max-width: 960px; margin: 0 auto; padding: 0 18px; }
+      header {
+        background: linear-gradient(160deg, var(--primary-dark), var(--primary));
+        color: #fff; padding: 18px 0 54px; position: relative; overflow: hidden;
+      }
+      header::after {
+        content: ''; position: absolute; width: 340px; height: 340px; border-radius: 50%;
+        inset-inline-start: -120px; bottom: -190px;
+        border: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+      .brand img { width: 52px; height: 52px; border-radius: 16px; background: #fffdf7; object-fit: contain; padding: 3px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
+      .brand b { font-size: 1.5rem; font-weight: 900; line-height: 1.1; }
+      .brand small { display: block; opacity: 0.85; font-weight: 600; }
+      .hero { text-align: center; padding: 42px 0 6px; position: relative; z-index: 1; }
+      .hero h1 { font-size: clamp(1.9rem, 6vw, 3rem); font-weight: 900; line-height: 1.3; margin: 0 0 12px; }
+      .hero h1 .gold { color: var(--accent); }
+      .hero p { max-width: 56ch; margin: 0 auto 26px; opacity: 0.92; font-size: 1.08rem; }
+      .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px; min-height: 54px;
+        padding: 0 26px; border-radius: 16px; font-weight: 800; font-size: 1.05rem;
+        text-decoration: none; border: 1.5px solid transparent;
+      }
+      .btn.gold { background: linear-gradient(180deg, #dcb356, var(--accent)); color: #2a1d00; box-shadow: 0 8px 22px rgba(201, 152, 47, 0.4); }
+      .btn.ghost-light { color: #fff; border-color: rgba(255,255,255,0.45); background: rgba(255,255,255,0.08); }
+      .btn.primary { background: var(--primary); color: #fff; box-shadow: 0 8px 22px rgba(27, 122, 75, 0.35); }
+      .hero .note { margin-top: 16px; font-size: 0.92rem; opacity: 0.85; }
+      section { padding: 52px 0 8px; }
+      h2 { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 900; text-align: center; margin: 0 0 8px; }
+      .sub { text-align: center; color: var(--muted); margin: 0 auto 30px; max-width: 52ch; }
+      .features { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+      .feature { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); }
+      .feature .ic { font-size: 1.7rem; line-height: 1; }
+      .feature h3 { margin: 10px 0 4px; font-size: 1.12rem; font-weight: 800; }
+      .feature p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+      .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: stretch; }
+      .plan { background: var(--surface); border: 1.5px solid var(--line); border-radius: 24px; padding: 26px 22px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; position: relative; }
+      .plan.featured { border-color: var(--accent); background: linear-gradient(165deg, #fdf6e0, var(--surface) 55%); }
+      .badge { position: absolute; top: -13px; inset-inline-start: 20px; background: linear-gradient(180deg, #dcb356, var(--accent)); color: #2a1d00; font-weight: 800; font-size: 0.82rem; padding: 4px 14px; border-radius: 99px; }
+      .plan h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+      .price { font-size: 2.5rem; font-weight: 900; line-height: 1.1; }
+      .price small { font-size: 0.95rem; color: var(--muted); font-weight: 700; }
+      .plan ul { list-style: none; margin: 8px 0 18px; padding: 0; display: grid; gap: 8px; color: var(--muted); font-weight: 600; }
+      .plan li::before { content: '✓ '; color: var(--primary); font-weight: 900; }
+      .plan .btn { margin-top: auto; justify-content: center; }
+      .pay { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 26px 22px; box-shadow: var(--shadow); }
+      .pay ol { margin: 0 0 18px; padding-inline-start: 22px; display: grid; gap: 6px; font-weight: 600; }
+      .pay-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #efe9d8; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+      .pay-row b { font-size: 1.05rem; }
+      .pay-row .val { font-weight: 800; direction: ltr; unicode-bidi: embed; overflow-wrap: anywhere; }
+      .pay .btn { justify-content: center; width: 100%; }
+      footer { text-align: center; padding: 48px 18px 40px; color: var(--muted); }
+      footer .credit { font-weight: 700; color: var(--ink); }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <img src="logo.png" alt="" />
+          <span><b>ميزان</b><small>الرواتب والسلف</small></span>
+        </div>
+        <div class="hero">
+          <h1>رواتب وسلف موظفينك<br /><span class="gold">في مكان واحد، من غير دفاتر</span></h1>
+          <p>ميزان بيحسب المرتبات والسلف والغياب آليًا، وبيطلعلك كشف راتب لكل موظف وتقرير شهري جاهز. عربي بالكامل، يشتغل على الموبايل والكمبيوتر، وبياناتك متزامنة بين أجهزتك.</p>
+          <div class="cta">
+            <a class="btn gold" href="./">جرّب 14 يوم مجانًا</a>
+            <a class="btn ghost-light" href="#pricing">شوف الأسعار</a>
+          </div>
+          <p class="note">بدون بطاقة ائتمان · الخطة المجانية حتى 5 موظفين على جهازك</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section>
+        <h2>ايه اللي ميزان بيعمله؟</h2>
+        <p class="sub">كل اللي صاحب محل أو ورشة أو مطعم محتاجه عشان يقفل الشهر من غير ما يغلط في حساب حد.</p>
+        <div class="features">
+          <div class="feature"><div class="ic">💸</div><h3>سلف وأقساط</h3><p>سجّل السلفة وعدد أقساط خصمها، وميزان يخصمها من المرتب لوحده ويحذّرك لو عدّت المرتب.</p></div>
+          <div class="feature"><div class="ic">🗓️</div><h3>حضور وغياب</h3><p>علّم أيام الحضور والغياب والإجازة الأسبوعية، والخصم بيتحسب باليوم تلقائيًا.</p></div>
+          <div class="feature"><div class="ic">🧾</div><h3>كشف مرتب لكل موظف</h3><p>كشف جاهز بالمشاركة على واتساب: المرتب، السلف، الغياب، الحافز، والباقي.</p></div>
+          <div class="feature"><div class="ic">📊</div><h3>تقارير شهرية</h3><p>إجمالي المرتبات والسلف والباقي، ومقارنة بالشهر اللي فات، وتصدير Excel.</p></div>
+          <div class="feature"><div class="ic">☁️</div><h3>مزامنة بين الأجهزة</h3><p>اشتغل من الموبايل والكمبيوتر، وبياناتك محفوظة ومتزامنة بحسابك أنت بس.</p></div>
+          <div class="feature"><div class="ic">📴</div><h3>يشتغل بدون إنترنت</h3><p>سجّل في أي وقت حتى لو النت قطع، وكل حاجة هتتزامن أول ما يرجع.</p></div>
+        </div>
+      </section>
+
+      <section id="pricing">
+        <h2>الأسعار</h2>
+        <p class="sub">ابدأ بالتجربة المجانية 14 يوم بكل المميزات والمزامنة، وبعدها اختار اللي يناسبك. بياناتك عمرها ما بتتمسح، حتى لو الاشتراك انتهى.</p>
+        <div class="plans">
+          <div class="plan">
+            <h3>المجانية</h3>
+            <div class="price">0 <small>جنيه</small></div>
+            <ul>
+              <li>حتى 5 موظفين</li>
+              <li>على جهاز واحد</li>
+              <li>رواتب وسلف وحضور وتقارير</li>
+            </ul>
+            <a class="btn primary" href="./">ابدأ مجانًا</a>
+          </div>
+          <div class="plan">
+            <h3>الشهرية</h3>
+            <div class="price">100 <small>جنيه / شهر</small></div>
+            <ul>
+              <li>موظفون بلا حد</li>
+              <li>مزامنة بين كل أجهزتك</li>
+              <li>كل المميزات والتقارير</li>
+            </ul>
+            <a class="btn primary" href="./#/upgrade">اشترك شهري</a>
+          </div>
+          <div class="plan featured">
+            <span class="badge">الأوفر — وفّر 200 جنيه</span>
+            <h3>السنوية</h3>
+            <div class="price">1000 <small>جنيه / سنة</small></div>
+            <ul>
+              <li>موظفون بلا حد</li>
+              <li>مزامنة بين كل أجهزتك</li>
+              <li>كل المميزات والتقارير</li>
+              <li>سعر شهرين هدية</li>
+            </ul>
+            <a class="btn gold" href="./#/upgrade">اشترك سنوي</a>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>الدفع سهل</h2>
+        <p class="sub">من غير بطاقات ولا بوابات دفع معقدة.</p>
+        <div class="pay">
+          <ol>
+            <li>سجّل حسابك في ميزان (التجربة المجانية تبدأ فورًا).</li>
+            <li>ادفع فودافون كاش أو إنستا باي على الأرقام دي.</li>
+            <li>ابعت صورة إثبات الدفع على واتساب.</li>
+            <li>هنفعّل اشتراكك بعد تأكيد الدفع على طول.</li>
+          </ol>
+          <div class="pay-row">
+            <b>فودافون كاش</b>
+            <span class="val">01021771120</span>
+          </div>
+          <div class="pay-row">
+            <b>إنستا باي</b>
+            <span class="val">eslam.radwan7074@instapay</span>
+          </div>
+          <a class="btn gold" href="https://wa.me/201021771120?text=%D8%A3%D9%87%D9%84%D9%8B%D8%A7%D8%8C%20%D8%A3%D9%86%D8%A7%20%D8%A7%D8%B4%D8%AA%D8%B1%D9%83%D8%AA%20%D9%81%D9%8A%20%D9%85%D9%8A%D8%B2%D8%A7%D9%86%20%D9%88%D8%AF%D9%81%D8%B9%D8%AA.%20%D9%87%D8%A8%D8%B9%D8%AA%D9%84%D9%83%20%D8%B5%D9%88%D8%B1%D8%A9%20%D8%A5%D8%AB%D8%A8%D8%A7%D8%AA%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9%20%D8%AF%D9%84%D9%88%D9%82%D8%AA%D9%8A." target="_blank" rel="noreferrer">ابعت إثبات الدفع واتساب</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p><b>ميزان</b> — الرواتب والسلف</p>
+      <p class="credit">تصميم وتطوير أبو إلياس | Abu Elias</p>
+      <p>للاستفسار واتساب: <span dir="ltr">01021771120</span></p>
+    </footer>
+  </body>
+</html>
