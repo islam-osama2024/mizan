@@ -14,7 +14,7 @@ import AuthScreen from './components/Auth.jsx';
 import { UpgradeScreen } from './components/Subscription.jsx';
 import Report from './components/Report.jsx';
 import LockScreen from './components/Lock.jsx';
-import { lockEnabled, isUnlocked, relock } from './lib/lock.js';
+import { lockEnabled, isUnlocked, relock, syncGateOpen } from './lib/lock.js';
 import * as cloud from './lib/cloud.js';
 import { emptyMirror, mirrorFromData, diff, applyChanges, dataFromMirror, mergeFirstConnect } from './lib/sync.js';
 import { resolvePlan, makeTrialRecord, loadMirror, saveMirror, canAddEmployee } from './lib/subscription.js';
@@ -50,6 +50,8 @@ export default function App() {
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const mainRef = useRef(null);
+  const [unlocked, setUnlocked] = useState(isUnlocked());
+  const locked = lockEnabled() && !unlocked;
 
   // ---- subscription -------------------------------------------------
   // The app is fully usable signed-out on the free tier. Signing in
@@ -71,14 +73,19 @@ export default function App() {
   const plan = resolvePlan(subRecord, nowTick);
   const planRef = useRef(plan);
   planRef.current = plan;
-  // Cloud sync runs only on trial/paid plans.
-  const syncUid = plan.canSync ? uid : null;
+  // Cloud sync runs only on trial/paid plans, and never while the
+  // device lock screen is up (no data flow until the owner unlocks).
+  const syncUid = syncGateOpen({ locked, canSync: plan.canSync, uid }) ? uid : null;
 
   useEffect(() => {
     if (!cloud.cloudEnabled || !uid) {
       setSub({ uid: null, record: null, loaded: false });
       return;
     }
+    // Locked: no subscription load, no trial auto-start, no sync.
+    // Signing in on the recovery screen must not merge local data
+    // into that account before ownership is proven and lock removed.
+    if (locked) return;
     let dead = false;
     let un;
     let trialTried = false;
@@ -110,7 +117,7 @@ export default function App() {
     return () => { dead = true; un?.(); };
     // userEmail is stable per uid; uid is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid]);
+  }, [uid, locked]);
 
   // ---- cloud sync -------------------------------------------------
   useEffect(() => {
@@ -233,7 +240,6 @@ export default function App() {
     }
   }, []);
 
-  const [unlocked, setUnlocked] = useState(isUnlocked());
   const [, bump] = useState(0);
   const syncStatus = uid && !plan.canSync ? 'paused' : cloudState.sync;
   const ctx = {
@@ -254,7 +260,6 @@ export default function App() {
     loadDemo: () => dispatch({ type: 'replace', data: demoData(month) }),
   };
 
-  const locked = lockEnabled() && !unlocked;
   const tab = route.name === 'emp' ? 'home' : route.name === 'upgrade' || route.name === 'auth' ? 'settings' : route.name;
   const canAdd = !locked && data.employees.length > 0 && (route.name === 'home');
   const logo = <Logo logo={config.logo} />;
