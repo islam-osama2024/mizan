@@ -150,6 +150,13 @@ export const savePrefs = (p, storage = globalThis.localStorage) => {
 
 const withAudit = (state, action, detail = '') => ({ ...state, audit: [...(state.audit || []), { id: uid(), at: Date.now(), action, detail: String(detail).slice(0, 200) }].slice(-500) });
 
+// Free-plan employee cap. The UI passes the current plan's cap as
+// action.employeeCap (absent/Infinity = unlimited). Only *adding* an
+// active employee is blocked; existing employees above the cap are
+// grandfathered and never deleted or hidden.
+const activeCount = (state) => state.employees.filter((e) => !e.deletedAt && e.active !== false).length;
+const capReached = (state, action) => Number.isFinite(action.employeeCap) && activeCount(state) >= action.employeeCap;
+
 /** Reducer. Returns the same state object when an action is rejected. */
 function reducerInner(state, action) {
   switch (action.type) {
@@ -158,6 +165,10 @@ function reducerInner(state, action) {
     case 'employee/save': {
       const e = action.employee;
       const prev = state.employees.find((x) => x.id === e.id);
+      // Cap: a brand-new active employee, or reactivating an inactive
+      // one, must not push the active count past the plan cap.
+      const becomesActive = e.active !== false && (!prev || prev.active === false) && !prev?.deletedAt;
+      if (becomesActive && capReached(state, action)) return state;
       const fromMonth = action.salaryFromMonth || monthOf(todayISO());
       const payChanged = prev && (Number(prev.salary) !== Number(e.salary) || Number(prev.dailyWage || 0) !== Number(e.dailyWage || 0) || prev.payType !== e.payType);
       const salaryHistory = payChanged
@@ -172,8 +183,12 @@ function reducerInner(state, action) {
     case 'employee/remove':
       // Soft delete: keep advances/payouts/extras so history survives; restore from trash.
       return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: Date.now(), wasActive: e.active !== false, active: false } : e)) };
-    case 'employee/restore':
+    case 'employee/restore': {
+      // Restoring an employee who was active counts toward the cap again.
+      const target = state.employees.find((e) => e.id === action.id);
+      if (target?.deletedAt && target.wasActive !== false && capReached(state, action)) return state;
       return { ...state, employees: state.employees.map((e) => (e.id === action.id ? { ...e, deletedAt: 0, active: e.wasActive !== false } : e)) };
+    }
     case 'advance/add': {
       const a = action.advance;
       // A month that is already paid for this employee is closed.
