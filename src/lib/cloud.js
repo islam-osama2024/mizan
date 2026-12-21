@@ -21,9 +21,10 @@ export async function onAuth(cb) {
   const { auth, authM } = await boot();
   return authM.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email } : null), () => cb(null));
 }
-export const signIn = async (email, pw) => { const { auth, authM } = await boot(); await authM.signInWithEmailAndPassword(auth, email, pw); };
-export const signUp = async (email, pw) => { const { auth, authM } = await boot(); await authM.createUserWithEmailAndPassword(auth, email, pw); };
-export const signInGoogle = async () => { const { auth, authM } = await boot(); await authM.signInWithPopup(auth, new authM.GoogleAuthProvider()); };
+const asUser = (cred) => ({ uid: cred.user.uid, email: cred.user.email });
+export const signIn = async (email, pw) => { const { auth, authM } = await boot(); return asUser(await authM.signInWithEmailAndPassword(auth, email, pw)); };
+export const signUp = async (email, pw) => { const { auth, authM } = await boot(); return asUser(await authM.createUserWithEmailAndPassword(auth, email, pw)); };
+export const signInGoogle = async () => { const { auth, authM } = await boot(); return asUser(await authM.signInWithPopup(auth, new authM.GoogleAuthProvider())); };
 export const resetPassword = async (email) => { const { auth, authM } = await boot(); await authM.sendPasswordResetEmail(auth, email); };
 export const signOut = async () => { const { auth, authM } = await boot(); await authM.signOut(auth); };
 
