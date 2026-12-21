@@ -1,10 +1,56 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each signed-in user can read and write only their own data.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    // Admin = Eslam (Firebase UID set 2026-12-21)
+    // (sign in to the app once, then copy "رقم الحساب (UID)" from
+    // Settings > الاشتراك), put the same value in src/billing.config.js
+    // as adminUid, then publish these rules in the Firebase console
+    // (Firestore Database > Rules). Until then nobody is admin and
+    // paid activation from the app will be denied.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'tI45ESflLGghZCWUD7DjUOW1rkv2';
     }
+
+    // A user may create only a valid 14-day trial record for
+    // themselves, exactly once (later writes are updates, which are
+    // admin-only, so a trial can never be reset or extended).
+    function isValidTrial(data) {
+      return data.keys().hasOnly(['plan', 'trialStartedAt', 'expiresAt', 'email'])
+        && data.plan == 'trial'
+        && data.trialStartedAt is number
+        && data.expiresAt is number
+        && data.expiresAt > data.trialStartedAt
+        && data.expiresAt - data.trialStartedAt <= 14 * 24 * 60 * 60 * 1000
+        && data.trialStartedAt <= request.time.toMillis() + 5 * 60 * 1000
+        && data.email is string
+        && (!('email' in request.auth.token) || data.email == request.auth.token.email);
+    }
+
+    // Subscription record: owner reads it, creates their trial once;
+    // only the admin creates/updates/deletes paid records or changes
+    // expiry.
+    match /users/{uid}/subscription/current {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin()
+        || (request.auth != null && request.auth.uid == uid && isValidTrial(request.resource.data));
+      allow update, delete: if isAdmin();
+    }
+
+    // Lets the admin list every subscriber (collection-group query).
+    match /{path=**}/subscription/{docId} {
+      allow read: if isAdmin();
+    }
+
+    // App data (employees, advances, payouts, extras, audit): each
+    // signed-in user reads/writes only their own. The subscription
+    // collection is deliberately excluded so the rules above govern it.
+    match /users/{uid}/{collection}/{docId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && collection != 'subscription';
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
